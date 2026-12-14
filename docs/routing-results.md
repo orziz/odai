@@ -1,8 +1,8 @@
 # Odai DSH 路由验证
 
-最新已发布双包为 `0.3.9`。源码候选 `0.3.10` 要求 DSH `>=0.3.0-rc.1`，治理为 `0.7.2`（runtime contract `9` 不变），编排为 `0.2.5`。使用与配置合同以 [`dsh/README.md`](../dsh/README.md) 为准，模型评分见 [`evaluation-results.md`](evaluation-results.md)。下方旧宿主结果属于对应发布线。
+最新已发布双包为 `0.3.10`（治理 `0.7.2`）。源码候选 `0.3.11` 要求 DSH `>=0.3.0-rc.1`，治理为 `0.7.3`（runtime contract `9` 不变），编排为 `0.2.5`。使用与配置合同以 [`dsh/README.md`](../dsh/README.md) 为准，模型评分见 [`evaluation-results.md`](evaluation-results.md)。下方旧宿主结果属于对应发布线。
 
-## DSH 0.3.0-rc.1 兼容验证（双包 0.3.10 候选）
+## DSH 0.3.0-rc.1 兼容验证（双包 0.3.10 发布前）
 
 macOS 使用 Node.js `24.22.3` 和隔离的 DSH home。发布矩阵核对 379 个同版 DSH 包及 Standard 摘要，通过 Plugin、Agent 和双包安装共存检查。真实宿主使用模拟模型流，检查了子任务权限、工具按需激活、模型回执、消息持久化和压缩阈值。另行验证 Web 会话创建、历史读取、重启及压缩设置恢复。没有调用外部模型或迁移用户历史。
 

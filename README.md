@@ -96,7 +96,7 @@ dsh plugin --profile web add odai-dsh-plugin
 npx odai-dsh-agent install
 ```
 
-The current `0.3.10` source candidate supports DSH `>=0.3.0-rc.1`. Use Node.js `^24.22.3 || >=26.13.1` for this RC. The published `0.3.9` pair targets older DSH releases. Both candidate packages declare the new peer range; concrete tested versions are recorded separately. Odai owns its preset and preserves its capabilities without copying Standard or automatically adding its new tools. Control Center uses the Web transport while headless governance remains independent of it.
+Published `0.3.10` and the `0.3.11` source candidate support DSH `>=0.3.0-rc.1`. Use Node.js `^24.22.3 || >=26.13.1` for this RC. Tested versions are recorded separately. The published `0.3.9` pair targets older DSH releases. Odai owns its preset and preserves its capabilities without copying Standard or automatically adding its new tools. Control Center uses the Web transport while headless governance remains independent of it.
 
 Normal lifecycle and runtime paths do not inspect or rewrite old session logs. DSH refuses historical v0 logs containing unknown Odai events even when marked ignorable; the old flag-only `legacy-session-repair` entry is retired and does not modify files. New SDK support does not claim those historical sessions have been migrated.
 
@@ -308,7 +308,7 @@ Grok Build currently exposes `PreToolUse` as the blocking boundary, so its adapt
 
 ## Evaluation
 
-The current source candidate is DSH `0.3.10` / governance `0.7.2` (runtime contract `9`) / orchestration `0.2.5`; the latest published Odai DSH release is `0.3.9` with the same governance and orchestration versions (with persisted automatic compaction pressure controls on DSH `>=0.2.2-rc.1 <0.3.0-0`; `0.2.39` fixed the DSH `0.1.7` v4 session message source, and `0.2.50` added DSH `0.2.0-rc.1` goal/todo adaptation), and `0.2.37` (governance `0.7.0`) is the published release for DSH `0.1.5-rc.2`. Current evidence and limits are recorded in [evaluation results](docs/evaluation-results.md) and [runtime verification](docs/routing-results.md). Historical model scores do not establish the quality of a later source snapshot.
+The current source candidate is DSH `0.3.11` / governance `0.7.3` (runtime contract `9`) / orchestration `0.2.5`. The latest published Odai DSH pair is `0.3.10` with governance `0.7.2` and orchestration `0.2.5`. Release `0.3.9` supports persisted automatic compaction pressure controls on DSH `>=0.2.2-rc.1 <0.3.0-0`. `0.2.39` fixed the DSH `0.1.7` v4 session message source, and `0.2.50` added DSH `0.2.0-rc.1` goal/todo adaptation. Release `0.2.37` (governance `0.7.0`) is the published release for DSH `0.1.5-rc.2`. Current evidence and limits are recorded in [evaluation results](docs/evaluation-results.md) and [runtime verification](docs/routing-results.md). Historical model scores do not establish the quality of a later source snapshot.
 
 See [`docs/evaluation-results.md`](docs/evaluation-results.md) for current scores, retry status, and limitations, [`docs/routing-results.md`](docs/routing-results.md) for actual collaboration evidence, and [`docs/evaluation.md`](docs/evaluation.md) for the protocol. These limited observations do not establish full-suite acceptance, stable quality gains, or cost savings.
 
