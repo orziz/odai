@@ -4,7 +4,7 @@
 
 ## 当前状态
 
-- 当前待发布版本为 DSH 双包 `0.3.7`，最新已发布双包为 `0.3.6`；当前治理为 `0.7.2`（runtime contract `9` 不变），编排为 `0.2.5`。双包 peer、Agent 安装准入和发布矩阵均固定到 DSH `0.2.2-rc.1`。历史发布与兼容事实见 CHANGELOG 与兼容表。已发布包版本不得复用。
+- 当前待发布版本为 DSH 双包 `0.3.10`，最新已发布双包为 `0.3.9`；当前治理为 `0.7.2`（runtime contract `9` 不变），编排为 `0.2.5`。双包 peer 与 Agent 安装准入为 DSH `>=0.3.0-rc.1`，发布矩阵验证 `0.3.0-rc.1`。历史发布与兼容事实见 CHANGELOG 与兼容表。已发布包版本不得复用。
 - 当前定向评估及限制统一在 [`docs/evaluation-results.md`](docs/evaluation-results.md)，实际职责调用和宿主保护边界统一在 [`docs/routing-results.md`](docs/routing-results.md)。不复制旧版本分数作为当前结论，也不把有限样本当作全量验收。
 - 结果文档保持当前状态，用户要求重试时以最新完整结果更新对应项，简要说明重试；淘汰的试跑、重复快照与已结束执行计划及时清理。已发布版本事实保留在 CHANGELOG 与兼容表，旧实现和旧文档由 Git 历史承担。
 - 仓库的 skill / 评测冻结标签与 `cli/package.json` 的 npm 版本彼此独立。

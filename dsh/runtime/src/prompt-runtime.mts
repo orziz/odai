@@ -299,7 +299,7 @@ export function createPromptRuntime(deps: PromptDependencies) {
     const refreshed = typeof ctx.systemPrompt.assemble === "function"
       ? await ctx.systemPrompt.assemble(pending.context)
       : reconcileAdaptiveToolSchemas(pending.assembly,
-        syncNamesFor(agent, pending.context), ctx.tools.schemas?.(agent) ?? [], installedDependencies.executionRestrictionFor(agent));
+        syncNamesFor(agent, pending.context), schemasFor(agent), installedDependencies.executionRestrictionFor(agent));
     for (const surface of captured) {
       if (Array.isArray(surface.assembly.tools) && Array.isArray(refreshed.tools)) {
         surface.assembly.tools.splice(0, surface.assembly.tools.length, ...refreshed.tools);
@@ -307,6 +307,8 @@ export function createPromptRuntime(deps: PromptDependencies) {
       surface.assembly.sections.splice(0, surface.assembly.sections.length, ...refreshed.sections);
     }
   };
+  const schemasFor = (agent: DshAgent) => ctx.tools.getAll(agent)
+    .map(({ name, description, parameters }) => ({ name, description, parameters }));
   const syncNamesFor = (agent: DshAgent, context: PromptContext): readonly string[] => {
     const { activation, ...options } = toolExposureFor(agent, context.signal);
     return installedDependencies?.syncToolExposure(agent, activation, options) ?? [];
@@ -374,7 +376,7 @@ export function createPromptRuntime(deps: PromptDependencies) {
       responsibilityReturn,
     });
     const executionRestriction = executionRestrictionFor(agent);
-    const executableSchemas = typeof ctx.tools.schemas === "function" ? ctx.tools.schemas(agent) : [];
+    const executableSchemas = Array.isArray(assembly.tools) ? schemasFor(agent) : [];
     const visibleAssembly = reconcileAdaptiveToolSchemas(assembly, activeToolNames, executableSchemas, executionRestriction);
     if (visibleAssembly !== assembly) {
       assembly.tools = visibleAssembly.tools;
@@ -382,7 +384,7 @@ export function createPromptRuntime(deps: PromptDependencies) {
     }
 
     const downstream = await next();
-    const finalExecutableSchemas = typeof ctx.tools.schemas === "function" ? ctx.tools.schemas(agent) : [];
+    const finalExecutableSchemas = Array.isArray(downstream.tools) ? schemasFor(agent) : [];
     const reconciledDownstream = reconcileAdaptiveToolSchemas(downstream, activeToolNames, finalExecutableSchemas, executionRestriction);
     const selected: SkillSelection = await selectSharedSkillForTurn(agent, () => selectForAgent(agent, context));
     const boundBundle = childSession ? managedRoleBundle(agent) : undefined;
@@ -445,7 +447,7 @@ export function createPromptRuntime(deps: PromptDependencies) {
     }
     const childRole = childSession ? routedRoleOf(agent) : undefined;
     const childRoleSections = childRole && !isManagedRoleChild(agent) ? [{
-      name: "odai:child-responsibility-contract",
+      name: "odai:child-responsibility-contract", order: -13,
       text: dshRoleContract(childRole, selection.bundle.roleContracts[childRole]),
     }] : [];
     const result = {
@@ -463,9 +465,9 @@ export function createPromptRuntime(deps: PromptDependencies) {
         if (section.name === "odai:semantic-memory") return { ...section, text: activation.memory ? MEMORY_PROMPT : "" };
         return section;
       }).concat(childSession ? [{
-        name: "odai:child-execution-boundary",
+        name: "odai:child-execution-boundary", order: -14,
         text: [!childRole ? selection.bundle.delegationContract : "", DSH_CHILD_EXECUTION_PROMPT].filter(Boolean).join("\n\n"),
-      }] : [{ name: "odai:native-delegation", text: responsibilityRoutingAvailable(config.routing.mode, routingSnapshotFor(agent, turn)) ? DSH_NATIVE_DELEGATION_GUIDANCE : "" }]).concat(childRoleSections),
+      }] : [{ name: "odai:native-delegation", order: -14, text: responsibilityRoutingAvailable(config.routing.mode, routingSnapshotFor(agent, turn)) ? DSH_NATIVE_DELEGATION_GUIDANCE : "" }]).concat(childRoleSections),
     };
     const workPolicy = applyWorkPolicy(result);
     result.sections = workPolicy.sections;

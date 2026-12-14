@@ -670,7 +670,7 @@ export function reconcileAdaptiveToolSchemas(
     }
     return section;
   });
-  // DSH 0.2.2-rc.1 assembles declarations outside the presentation waterfall.
+  // DSH assembles declarations outside the presentation waterfall.
   if (!Array.isArray(assembly.tools)) return sectionsChanged ? { ...assembly, sections } : assembly;
   const active = new Set(activeNames);
   const executableByName = new Map(

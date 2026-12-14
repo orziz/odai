@@ -21,7 +21,8 @@ assert.ok(satisfies(dshMetadata.version, pluginMetadata.peerDependencies["@deeps
 const requireFromDsh = createRequire(resolve(dshRoot, "package.json"));
 const loadSdk = (specifier) => import(pathToFileURL(requireFromDsh.resolve(specifier)).href);
 const { Context } = await loadSdk("@deepseek-ai/cordis");
-const { SessionStore, SessionId, SESSION_FORMAT_VERSION } = await loadSdk("@deepseek-ai/dsh-session");
+const { SessionStore } = await loadSdk("@deepseek-ai/dsh-session-store");
+const { SessionId, SESSION_FORMAT_VERSION } = await loadSdk("@deepseek-ai/dsh-session");
 const { apply: applyJsonlSessionPersistence } = await loadSdk("@deepseek-ai/dsh-session-persistence-jsonl");
 const scratch = mkdtempSync(resolve(tmpdir(), "odai-dsh-legacy-boundary-"));
 const ctx = new Context();

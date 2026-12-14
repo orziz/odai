@@ -20,10 +20,10 @@ export function installCompactionPressureRuntime(ctx: any, options: PressureRunt
     globalOwners++;
     owner.effect(() => () => { globalOwners--; });
   }
-  const captures = new Map<number, {owner: any; callback: unknown; events: Map<string, number>}>();
+  const captures = new Map<number, {owner: any; callback: unknown; listeners: number}>();
   ctx.effect(() => () => { active = false; captures.clear(); });
   const exact = (record: any): boolean => active && !!modules && record.callback === modules.BasicCompactionEngine
-    && record.events.get("agent/pre-step") === 1 && record.events.get("agent/request") === 1;
+    && record.listeners === 1;
 
   async function pressure(owner: any, agent: any, header: any, signal: AbortSignal, requireBelowThreshold: boolean) {
     signal.throwIfAborted();
@@ -64,39 +64,41 @@ export function installCompactionPressureRuntime(ctx: any, options: PressureRunt
   // Capture registrations synchronously. Until module identities are loaded,
   // every provisional wrapper delegates; unrelated plugins always delegate.
   ctx.on("internal/listener", function(this: any, name: string, original: any, registrationOptions: unknown) {
-    if (registering || (name !== "agent/pre-step" && name !== "agent/request")) return;
+    if (registering || name !== "agent/pre-step") return;
     const owner = this;
-    const record = captures.get(owner.fiber.uid) ?? {owner, callback: owner.fiber.runtime?.callback, events: new Map<string, number>()};
+    const record = captures.get(owner.fiber.uid) ?? {owner, callback: owner.fiber.runtime?.callback, listeners: 0};
     const wrapped = async function(this: unknown, payload: any, next: () => any) {
       if (!exact(record) || !managed(record.owner.get("compaction")) || record.owner.get("compaction")?.config.auto === false) return Reflect.apply(original, this, [payload, next]);
       const stored = readCompactionPressure(options.storePath);
       if (!stored.valid || stored.mode === "host") return Reflect.apply(original, this, [payload, next]);
-      const {agent, signal} = payload;
-      if (name === "agent/pre-step") {
-        if (!signal.aborted) try {
-          const header = agent.session.requestHeader();
-          if (header?.config.provider && header.config.model) await pressure(owner, agent, header, signal, false);
-        } catch (error) { options.warn(`Odai step compaction failed: ${String(error)}; continuing the turn`); }
-        return next();
-      }
-      const config = await next(), previous = agent.session.requestHeader();
-      if (signal.aborted || !previous || !config.provider || !config.model || (previous.config.provider === config.provider && previous.config.model === config.model)) return config;
-      try { await pressure(owner, agent, {...previous, config}, signal, true); }
-      catch (error) {
+      const { agent, signal, modelSelection } = payload;
+      if (signal.aborted) return next();
+      const previous = agent.session.requestHeader();
+      if (!previous?.config.provider || !previous.config.model) return next();
+      const switched = modelSelection && (previous.config.provider !== modelSelection.provider
+        || previous.config.model !== modelSelection.model);
+      const header = switched ? { ...previous, config: { ...previous.config, ...modelSelection } } : previous;
+      try {
+        await pressure(owner, agent, header, signal, Boolean(switched));
+      } catch (error) {
         signal.throwIfAborted();
-        throw new modules.LlmError(`Cannot switch to ${config.provider}/${config.model}: context compaction failed: ${String(error)}. The previous request model is preserved; retry or select a model with a larger context window.`, "MODEL_SWITCH_COMPACTION_FAILED", {cause: error});
+        if (switched) {
+          throw new modules.LlmError(`Cannot switch to ${modelSelection.provider}/${modelSelection.model}: context compaction failed: ${String(error)}. The previous request model is preserved; retry or select a model with a larger context window.`, "MODEL_SWITCH_COMPACTION_FAILED", {cause: error});
+        }
+        options.warn(`Odai step compaction failed: ${String(error)}; continuing the turn`);
       }
-      return config;
+      return next();
     };
     registering = true;
     try {
       const dispose = owner.on(name, wrapped, registrationOptions);
-      record.events.set(name, (record.events.get(name) ?? 0) + 1); captures.set(owner.fiber.uid, record);
+      record.listeners++;
+      captures.set(owner.fiber.uid, record);
       let disposed = false;
       const replacementDispose = () => {
         if (disposed) return; disposed = true;
-        record.events.set(name, (record.events.get(name) ?? 1) - 1);
-        if ([...record.events.values()].every(count => count === 0)) captures.delete(owner.fiber.uid);
+        record.listeners--;
+        if (record.listeners === 0) captures.delete(owner.fiber.uid);
         return dispose();
       };
       owner.effect(() => replacementDispose);

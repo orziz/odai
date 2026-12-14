@@ -29,7 +29,7 @@ export function acquirePressureRuntime(
   const path = hasExplicitConfig
     ? compactionPressurePath(resolveConfig(rawConfig).compaction.configPath)
     : defaultPath;
-  const root = ctx.root;
+  const root = ctx[Symbol.for("cordis.root")];
   if (!root?.plugin) throw new Error("Odai pressure bootstrap requires Cordis root");
   const sharedByRoot = (globalThis as SharedGlobal).__odaiPressureBootstrapV1 ??= new WeakMap<object, Shared>();
   let shared = sharedByRoot.get(root);

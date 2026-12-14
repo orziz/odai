@@ -153,7 +153,7 @@ execFileSync(dsh, ["plugin", "--profile", "web", "add", bundleRoot], {
   stdio: ["ignore", "pipe", "pipe"],
   ...(process.platform === "win32" ? { shell: true } : {}),
 });
-const probePlugin = `import { assembleProbePrompt, runProbeTool } from ${JSON.stringify(pathToFileURL(resolve(repoRoot, "scripts/dsh-probe-tool.mjs")).href)};
+const probePlugin = `import { assembleProbePrompt, runProbeTool, captureStep } from ${JSON.stringify(pathToFileURL(resolve(repoRoot, "scripts/dsh-probe-tool.mjs")).href)};
 import { existsSync, writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { inspect } from "node:util";
@@ -260,8 +260,8 @@ export const inject = ["systemPrompt", "tools", "agentPresets"];\n\nexport funct
       let toolResult;
       try {
         const parentBefore = await assembleProbePrompt(ctx, { agent, scope: agent });
-        const parentSchemas = ctx.tools.schemas(agent);
-        const beforeChildNames = ctx.tools.schemas(child).map((tool) => tool.name).sort();
+        const parentSchemas = ctx.tools.getAll(agent);
+        const beforeChildNames = ctx.tools.getAll(child).map((tool) => tool.name).sort();
         for (const name of ["read", "write", "create_goal"]) assert.ok(beforeChildNames.includes(name), name);
         assert.ok(parentSchemas.some((tool) => tool.name === "subagent"));
         // This synthetic child does not emit the host's agent/created hook.
@@ -279,7 +279,7 @@ export const inject = ["systemPrompt", "tools", "agentPresets"];\n\nexport funct
           for (const name of beforeChildNames.filter((name) => !DEFAULT_CHILD_ALLOWED_TOOLS.includes(name))) {
             assert.equal(ctx.tools.get(name, child), undefined, name);
           }
-          for (const name of ["read", "read_image", "glob", "grep", "web_search", "web_fetch"].filter((name) => parentBefore.tools.some((tool) => tool.name === name))) {
+          for (const name of ["read", "read_image", "glob", "grep", "web_search", "web_fetch"].filter((name) => beforeChildNames.includes(name))) {
             assert.ok(childNames.includes(name), name);
           }
           for (const owner of ["tool:write", "tool:goal", "tool:subagent"]) {
@@ -294,7 +294,7 @@ export const inject = ["systemPrompt", "tools", "agentPresets"];\n\nexport funct
             assert.ok(first.sections.some((section) => section.name === owner && section.text), owner);
           }
         } else {
-          assert.deepEqual(ctx.tools.schemas(child).map((tool) => tool.name).sort(), beforeChildNames);
+          assert.deepEqual(ctx.tools.getAll(child).map((tool) => tool.name).sort(), beforeChildNames);
           assert.equal(first.sections.some((section) => section.name === "odai:canonical-governance"), false);
           // Model-selectable subagent tools are registered per live agent, not
           // on the standing preset used by this inherited-scope probe.
@@ -310,7 +310,7 @@ export const inject = ["systemPrompt", "tools", "agentPresets"];\n\nexport funct
           }
         }
         const parentAfter = await assembleProbePrompt(ctx, { agent, scope: agent });
-        assert.deepEqual(ctx.tools.schemas(agent), parentSchemas);
+        assert.deepEqual(ctx.tools.getAll(agent), parentSchemas);
         assert.equal(renderPrompt(parentAfter), renderPrompt(parentBefore));
         toolResult = await runProbeTool(ctx, {
           callId: \`scope-probe-\${preset}\`,
@@ -343,19 +343,16 @@ export const inject = ["systemPrompt", "tools", "agentPresets"];\n\nexport funct
         const dispatch = agentEvents(agent.ctx, agent);
         const signal = new AbortController().signal;
         const enter = () => Promise.resolve({ kind: "enter", messages: [] });
-        const captured = await ctx.tools.resolve({ agent, signal, modelSelection: { provider: "probe", model: "probe" } });
-        try {
-          const before = await ctx.systemPrompt.assemble({ agent, scope: agent, signal, toolSet: captured });
-          assert.ok(before.tools.some((tool) => tool.name === "write"));
-          scopes.start(agent, { turn: 1, startStep: 2, role: "planner", route: { provider: "probe", model: "unchanged" } });
-          await dispatch.waterfall("agent/pre-step", { turn: 1, step: 2, signal, messages: [] }, enter);
-          assert.equal(ctx.tools.executable("write", agent, captured), undefined, "an earlier admission cannot bypass a new read-only scope");
-        } finally {
-          captured.dispose();
-        }
+        const captured = captureStep(ctx, agent);
+        const before = await ctx.systemPrompt.assemble({ agent, scope: agent, signal, toolStep: captured });
+        assert.ok(before.tools.some((tool) => tool.name === "write"));
+        scopes.start(agent, { turn: 1, startStep: 2, role: "planner", route: { provider: "probe", model: "unchanged" } });
+        await dispatch.waterfall("agent/pre-step", { turn: 1, step: 2, signal, messages: [] }, enter);
+        const stale = await runProbeTool(ctx, { name: "write", callId: "stale-write", arguments: { file_path: writePath, content: "must not write" }, agent, signal, toolStep: captured });
+        assert.equal(stale.isError, true, "an earlier admission cannot bypass a new read-only scope");
         const role = await assembleProbePrompt(ctx, { agent, scope: agent, signal });
         assert.equal(role.tools.some((tool) => tool.name === "write"), false, "role declaration excludes write");
-        assert.equal(ctx.tools.schemas(agent).some((tool) => tool.name === "write"), false);
+        assert.equal(ctx.tools.getAll(agent).some((tool) => tool.name === "write"), false);
         assert.ok(role.tools.some((tool) => tool.name === "odai_responsibility_return"));
         const blocked = await runProbeTool(ctx, { name: "write", callId: "in-place-readonly", arguments: { file_path: writePath, content: "must not write" }, agent, signal });
         assert.equal(blocked.isError, true);
@@ -364,7 +361,7 @@ export const inject = ["systemPrompt", "tools", "agentPresets"];\n\nexport funct
         await dispatch.waterfall("agent/pre-step", { turn: 1, step: 3, signal, messages: [] }, enter);
         const restored = await assembleProbePrompt(ctx, { agent, scope: agent, signal });
         assert.ok(restored.tools.some((tool) => tool.name === "write"), "first controller request restores native tools");
-        assert.ok(ctx.tools.schemas(agent).some((tool) => tool.name === "write"));
+        assert.ok(ctx.tools.getAll(agent).some((tool) => tool.name === "write"));
         scopes.dispose();
         // Seed only the isolated fixture store: this checks exposure, not model availability.
         const { createRoutingConfigTool } = await import(${JSON.stringify(pathToFileURL(resolve(bundleRoot, "preset/odai/runtime/routing-config.mjs")).href)});
@@ -375,12 +372,7 @@ export const inject = ["systemPrompt", "tools", "agentPresets"];\n\nexport funct
           agent.session.append("turn/start", { turn });
           const selected = await assembleProbePrompt(ctx, { agent, scope: agent, signal });
           assert.equal(selected.tools.some((tool) => tool.name === "odai_responsibility_gap"), visible, "next-turn routing schema follows mappings");
-          const toolSet = await ctx.tools.resolve({ agent, signal, modelSelection: { provider: "probe", model: "probe" } });
-          try {
-            assert.equal(Boolean(ctx.tools.executable("odai_responsibility_gap", agent, toolSet)), visible, "execution admission follows mappings");
-          } finally {
-            toolSet.dispose();
-          }
+          assert.equal(Boolean(ctx.tools.get("odai_responsibility_gap", agent)), visible, "execution admission follows mappings");
           assert.equal(Boolean(selected.sections.find((section) => section.name === "odai:native-delegation")?.text), visible, "delegation guidance follows mappings");
         }
       }

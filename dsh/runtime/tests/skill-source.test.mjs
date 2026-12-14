@@ -75,10 +75,13 @@ function fakeContext(extra = {}) {
       },
     },
     tools: {
-      register(value) {
-        if (!isRuntimeTool(value)) throw new TypeError("expected a runtime tool");
-        captured.tools.push(value);
+      include(source) {
+        for (const value of source.getAll()) {
+          if (!isRuntimeTool(value)) throw new TypeError("expected a runtime tool");
+          captured.tools.push(value);
+        }
       },
+      getAll() { return captured.tools; },
       guard(value) {
         captured.guards.push(value);
       },

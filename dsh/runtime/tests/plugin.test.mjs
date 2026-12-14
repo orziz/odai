@@ -131,15 +131,17 @@ function fakeContext(extra = {}) {
       },
     },
     tools: {
-      register(value, options) {
-        if (!isTestTool(value)) throw new TypeError("registered test tool is invalid");
-        captured.tools.push(value);
-        captured.toolConditions.set(value.name, options?.when);
+      include(source) {
+        for (const value of source.getAll()) {
+          if (!isTestTool(value)) throw new TypeError("registered test tool is invalid");
+          captured.tools.push(value);
+          captured.toolConditions.set(value.name, ({ agent }) => source.get(value.name, agent) === value);
+        }
       },
       guard(value) {
         captured.guards.push(value);
       },
-      schemas() {
+      getAll() {
         if (typeof extra.toolSchemas === "function") return extra.toolSchemas(captured);
         return captured.tools.map(({ name, description, parameters }) => ({ name, description, parameters }));
       },
@@ -2617,13 +2619,13 @@ test("outer runtime refreshes executable schemas after downstream restriction ch
   };
   const gateway = ctx.captured.tools.find((tool) => tool.name === "odai_context_capability");
   await gateway.execute({ capability: "routing-config" }, { agent });
-  const assembly = { sections: ctx.captured.sections, tools: ctx.tools.schemas?.(agent) ?? [] };
+  const assembly = { sections: ctx.captured.sections, tools: ctx.tools.getAll?.(agent) ?? [] };
   const result = await ctx.captured.handlers.get("system-prompt/assemble")(
     assembly,
     { agent, signal: new AbortController().signal },
     async () => {
       visible.add("odai_routing_config");
-      return { ...assembly, tools: ctx.tools.schemas?.(agent) ?? [] };
+      return { ...assembly, tools: ctx.tools.getAll?.(agent) ?? [] };
     },
   );
   assert.equal(
@@ -2922,7 +2924,7 @@ test("global and preset preserve one same-turn scope across hook order changes a
     };
     seedCurrentEvidence(contexts[0], agent, events);
     for (const ctx of contexts)
-      ctx.tools.schemas = () =>
+      ctx.tools.getAll = () =>
         [
           ...["read", "write"].map((name) => ({ name, description: name, parameters: {} })),
           ...ctx.captured.tools,
@@ -2933,7 +2935,7 @@ test("global and preset preserve one same-turn scope across hook order changes a
         );
     const assemble = async () => {
       const assembly = {
-        tools: contexts[0].tools.schemas?.(agent) ?? [],
+        tools: contexts[0].tools.getAll?.(agent) ?? [],
         sections: [...contexts[0].captured.sections, { name: "tool:write", text: "write instructions" }],
       };
       const result = await contexts[0].captured.handlers.get("system-prompt/assemble")(assembly, { agent }, () =>
@@ -3807,7 +3809,7 @@ test("effective scope permissions align schemas and guards independently of mode
         },
       };
       seedCurrentEvidence(ctx, agent, events);
-      ctx.tools.schemas = () =>
+      ctx.tools.getAll = () =>
         [...hostNames.map((name) => ({ name, description: name, parameters: {} })), ...ctx.captured.tools].filter(
           (tool) =>
             [...liveRestrictions].every(
@@ -3818,7 +3820,7 @@ test("effective scope permissions align schemas and guards independently of mode
       const assemble = async () => {
         assemblies += 1;
         const assembly = {
-          tools: ctx.tools.schemas?.(agent) ?? [],
+          tools: ctx.tools.getAll?.(agent) ?? [],
           sections: [...ctx.captured.sections, { name: "tool:write", text: "Native write instructions" }],
         };
         const transformed = await ctx.captured.handlers.get("system-prompt/assemble")(

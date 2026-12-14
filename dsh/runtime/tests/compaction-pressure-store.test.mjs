@@ -57,7 +57,7 @@ test('compaction engine and custom governance configPath cooperate in either mou
         },
       };
       return {
-        ctx: { root: rootCtx, effect(fn) { effects.push(fn()); } },
+        ctx: { [Symbol.for("cordis.root")]: rootCtx, effect(fn) { effects.push(fn()); } },
         async dispose() { for (const cleanup of effects) await cleanup?.(); },
       };
     };

@@ -1,4 +1,4 @@
-# Odai agent preset for DSH 0.2.2-rc.1: one `@deepseek-ai/dsh-agent-preset`
+# Odai agent preset for DSH 0.3.0-rc.1: one `@deepseek-ai/dsh-agent-preset`
 # declaration inserted by this bundle. The preset id stays `odai`, so sessions
 # saved with it keep resolving after upgrade. Standard is a reference, not a
 # composition this preset must mirror.
@@ -182,7 +182,7 @@
             isolate:
               workflowEngine: true
             config:
-              # DSH 0.2.2-rc.1 registers list_agents in this plugin.
+              # DSH 0.3.0-rc.1 registers list_agents in this plugin.
               - id: tool-subagent-control
                 name: '@deepseek-ai/dsh-tool-subagent-control'
 

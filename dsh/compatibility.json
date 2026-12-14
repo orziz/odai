@@ -283,6 +283,13 @@
         "0.2.2-rc.5"
       ],
       "sourceDshVersion": "0.2.2-rc.1"
+    },
+    {
+      "packageVersions": ["0.3.10"],
+      "surfaces": ["plugin", "agent"],
+      "dshRange": ">=0.3.0-rc.1",
+      "dshVersions": ["0.3.0-rc.1"],
+      "sourceDshVersion": "0.3.0-rc.1"
     }
   ]
 }

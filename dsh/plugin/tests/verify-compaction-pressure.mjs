@@ -34,6 +34,7 @@ try {
     ctx.provide("llm", {async resolveModelInfo() {resolved++; return {context: {contextWindow: 1000}, defaultMaxTokens: 999};}});
     ctx.provide("tokenMeter", {measure() {measured++; return {totalTokens: total, nodes: []};}});
     ctx.provide("sessions", {});
+    ctx.provide("sessionProjections", { async register() { return {}; } });
   }));
   const adapterFiber = await root.plugin(ctx => {
     adapter = installCompactionPressureRuntime(ctx, {storePath: join(temporary, "settings"), agentForSession: () => agent, engineForAgent: () => engine, warn: message => warnings.push(message)});
@@ -50,9 +51,9 @@ try {
   await root.waterfall("agent/pre-step", {agent, signal}, () => {terminal++;});
   assert.equal(terminal, 1); assert.ok(measured > 0); assert.deepEqual(warnings, []);
   const changed = {provider: "probe", model: "other", maxTokens: 999};
-  assert.equal(await root.waterfall("agent/request", {agent, signal}, () => changed), changed);
+  assert.equal(await root.waterfall("agent/pre-step", {agent, signal, modelSelection: changed}, () => changed), changed);
   total = 800;
-  await assert.rejects(root.waterfall("agent/request", {agent, signal}, () => changed), error => error.code === "MODEL_SWITCH_COMPACTION_FAILED");
+  await assert.rejects(root.waterfall("agent/pre-step", {agent, signal, modelSelection: changed}, () => changed), error => error.code === "MODEL_SWITCH_COMPACTION_FAILED");
   const aborted = new AbortController(); aborted.abort();
   const before = resolved;
   await root.waterfall("agent/pre-step", {agent, signal: aborted.signal}, () => {terminal++;});

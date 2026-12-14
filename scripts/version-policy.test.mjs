@@ -5,7 +5,6 @@ import { fileURLToPath } from "node:url";
 
 import { assertRepositoryVersionPolicy, validateOwnedVersion } from "./version-policy.mjs";
 import { expectedDshPackageCount } from "./dsh-release-contract.mjs";
-import { readFileSync } from "node:fs";
 import { assertDshReleaseNotes } from "./verify-dsh-package-versions.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -55,9 +54,8 @@ test("release notes bind a unique candidate and preserve descending historical v
 });
 
 test("DSH graph counts account for macOS optional packages without accepting other counts", () => {
-  const { releases } = JSON.parse(readFileSync(resolve(repoRoot, "dsh/release-contracts.json"), "utf8"));
-  const baseline = releases.find(({ version }) => version === "0.2.2-rc.1");
-  const current = releases.find(({ version }) => version === "0.2.2-rc.5");
+  const baseline = { expectedDshPackages: 320 };
+  const current = { expectedDshPackages: { darwin: 328, linux: 327 } };
   for (const platform of ["darwin", "linux"]) {
     assert.equal(expectedDshPackageCount(baseline, platform), 320);
   }

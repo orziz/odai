@@ -25,13 +25,13 @@ function jsonRecord(text) {
   if (!isRecord(value)) throw new TypeError("expected a JSON object");
   return value;
 }
-test("Agent admits the supported DSH 0.2 range including prereleases", () => {
-  assert.equal(SUPPORTED_DSH_RANGE, ">=0.2.2-rc.1 <0.3.0-0");
-  assert.deepEqual(SUPPORTED_DSH_VERSIONS, ["0.2.2-rc.1"]);
-  for (const supported of ["0.2.2-rc.1", "0.2.2-rc.5", "0.2.2", "0.2.3-rc.1", "0.2.9"]) {
+test("Agent admits the supported DSH range from 0.3.0-rc.1 including prereleases", () => {
+  assert.equal(SUPPORTED_DSH_RANGE, ">=0.3.0-rc.1");
+  assert.deepEqual(SUPPORTED_DSH_VERSIONS, ["0.3.0-rc.1"]);
+  for (const supported of ["0.3.0-rc.1", "0.3.0-rc.2", "0.3.0", "0.5.0-alpha.1", "1.0.0"]) {
     assert.equal(supportsDshVersion(supported), true, supported);
   }
-  for (const unsupported of ["0.2.1-rc.2", "0.2.2-alpha.3", "0.3.0-alpha.1", "0.3.0", "1.0.0", "", "not-semver"]) {
+  for (const unsupported of ["0.2.1-rc.2", "0.2.2-alpha.3", "0.2.2-rc.5", "0.2.99", "0.3.0-alpha.1", "0.3.0-rc.0", "", "not-semver"]) {
     assert.equal(supportsDshVersion(unsupported), false, unsupported);
   }
 });

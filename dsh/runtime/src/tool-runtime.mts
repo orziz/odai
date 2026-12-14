@@ -27,7 +27,7 @@ import { currentAgentTurn, sharedSkillSelection } from "./skill-selection-state.
 import { currentAgentStep, isSubagentSession, isManagedRoleChild, routedRoleOf, latestRouteReceipt, pluginMessage, managedReviewEvidenceReader } from "./runtime-support.mjs";
 import { createReviewEvidenceTool } from "./review-evidence.mjs";
 import type { SkillSelection } from "./runtime-support.mjs";
-import type { DshAgent, DshEvent, DshMessage, DshRuntimeContext, DshToolActivationContext, ModelRoute, RuntimeConfig, RuntimeEventData, RuntimeLogger, ToolExecution, ToolResult, UnknownRecord } from "./runtime-types.mjs";
+import type { DshAgent, DshEvent, DshMessage, DshRuntimeContext, ModelRoute, RuntimeConfig, RuntimeEventData, RuntimeLogger, ToolExecution, ToolResult, UnknownRecord } from "./runtime-types.mjs";
 import { isUnknownRecord, sessionEvents } from "./runtime-types.mjs";
 
 interface RouteProtection extends UnknownRecord { scopeId?: string }
@@ -99,22 +99,9 @@ export function installToolRuntime(deps: ToolRuntimeDependencies): void {
       responsibilityRouting: child || responsibilityRoutingFor(agent, options.turn),
     }).filter((name) => (!policy.allow || policy.allow.includes(name)) && !policy.deny?.includes(name));
   };
-  // DSH resolves conditions before building the request's declarations and
-  // reuses that admission for dispatch. All conditions share one step context.
-  const admittedByStep = new WeakMap<DshToolActivationContext, readonly string[]>();
+  const definitions = new Map<string, { name: string }>();
   const register = (tool: { name: string }): void => {
-    ctx.tools.register(tool, {
-      when(context) {
-        let admitted = admittedByStep.get(context);
-        if (!admitted) {
-          const { agent, signal } = context;
-          const { activation, ...options } = promptRuntime.toolExposureFor(agent, signal);
-          admitted = activeToolsFor(agent, activation, options);
-          admittedByStep.set(context, admitted);
-        }
-        return admitted.includes(tool.name);
-      },
-    });
+    definitions.set(tool.name, tool);
   };
   const requirementSourcesFor = (agent: DshAgent): readonly RequirementSourceCandidate[] => {
     const sources: RequirementSourceCandidate[] = [];
@@ -270,6 +257,25 @@ export function installToolRuntime(deps: ToolRuntimeDependencies): void {
       appendEvent(agent, "odai/human-safety-continuity-changed", data);
     },
   }));
+  // ToolStep captures getAll after inbox claim. Dispatch checks the same
+  // definition by identity again, so withdrawals take effect immediately.
+  const visibleNames = (agent: DshAgent): readonly string[] => {
+    if (!agent.session) return []; // A preset scope has no agent input.
+    const { activation, ...options } = promptRuntime.toolExposureFor(agent);
+    return activeToolsFor(agent, activation, options);
+  };
+  ctx.tools.include({
+    get(name, agent) {
+      const tool = definitions.get(name);
+      return tool && (!agent || visibleNames(agent).includes(name)) ? tool : undefined;
+    },
+    getAll(agent) {
+      const tools = [...definitions.values()];
+      if (!agent) return tools;
+      const names = visibleNames(agent);
+      return tools.filter(tool => names.includes(tool.name));
+    },
+  });
   const repeatedFailure = createRepeatedFailureMonitor({
     taskFor(agent) {
       const id = latestDirectUserMessage(agent)?.id;
