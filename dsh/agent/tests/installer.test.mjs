@@ -37,7 +37,7 @@ test("Agent admits the supported DSH range from 0.3.0-rc.1 including prereleases
 });
 test("published bundle declares the odai preset and Control Center through DSH patches", async () => {
   const packageMetadata = jsonRecord(await readFile(resolve(import.meta.dirname, "../package.json"), "utf8"));
-  assert.equal(packageMetadata.engines.node, ">=22.15.0");
+  assert.equal(packageMetadata.engines.node, "^24.22.3 || >=26.13.1");
   assert.equal(packageMetadata.peerDependencies["@deepseek-ai/dsh"], SUPPORTED_DSH_RANGE);
   assert.equal(packageMetadata.exports["./governance"], "./preset/odai/odai-governance.mjs");
   assert.equal(packageMetadata.exports["./client"], "./client/client.js");

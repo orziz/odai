@@ -6974,3 +6974,100 @@ for (const outcome of ["pass", "changes-requested", "invalid", "failure", "reado
   assert.equal(reviews.length, outcome === "changes-requested" ? 3 : 1);
   assert.equal(events.filter(event => event.type === "odai/responsibility-gap" && event.data.responsibility === "planner").length, 1);
 });
+
+test("project continuity crosses the DSH controller boundary only in auto mode", async t => {
+  const { manage, observe } = await import("../build/continuity-store.mjs");
+  const { homedir } = await import("node:os");
+  const previous = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
+  t.after(() => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  process.env.HOME = process.env.USERPROFILE = testDshHome;
+  assert.equal(homedir(), testDshHome);
+  const cwd = resolve(testDshHome, "shared-project");
+  mkdirSync(cwd);
+  manage(cwd, "enable");
+  observe({ cwd, host: "editor", session: "seed", event: "prompt", text: "以后先给结论" });
+  for (const [mode, origin] of [["off", "user"], ["auto", "subagent"], ["auto", "user"]]) {
+    const id = mode + origin;
+    const ctx = fakeContext();
+    apply(ctx, { skillPath, routing: { mode: "off", configPath: resolve(cwd, "routing.json") },
+      memory: { mode, storePath: resolve(cwd, "memory.json") } });
+    const message = userMessage("继续", id);
+    const events = [
+      { type: "turn/start", seq: 1, data: { turn: 1 } },
+      { type: "step/start", seq: 2, data: { turn: 1, step: 1 } },
+      { type: "user/message", seq: 3, data: message },
+    ];
+    const agent = { phase: { turn: 1, step: 1 }, session: {
+      id, header: { id, cwd, origin }, snapshotEvents: () => events,
+      append(type, data) { events.push({ type, seq: events.length + 1, data }); },
+    } };
+    const decision = await ctx.captured.handlers.get("agent/pre-step")(
+      { agent, turn: 1, step: 1, signal: new AbortController().signal },
+      async () => ({ kind: "enter", messages: [message] }),
+    );
+    const active = mode === "auto" && origin === "user";
+    assert.equal(JSON.stringify(decision.messages).includes("先给结论"), active, id);
+    ctx.captured.handlers.get("tools/result")({
+      agent, callId: id, name: "todo_write", arguments: { todos: [{ content: "检查接口", status: "pending" }] },
+    }, { isError: false, value: {} });
+    assert.equal(manage(cwd, "inspect").tasks.length, Number(active), id);
+    if (active) {
+      const other = { cwd, host:"editor", session:"second" };
+      observe({ ...other, event:"prompt", text:"继续" });
+      observe({ ...other, event:"plan", steps:[{ title:"检查接口更新", status:"pending" }] });
+      const notices = [];
+      agent.steer = message => notices.push(message);
+      ctx.captured.handlers.get("tools/result")({
+        agent, callId: id + "-late", name:"todo_write", arguments:{ todos:[] },
+      }, { isError:false, value:{} });
+      assert.match(JSON.stringify(notices), /Stale/u);
+      assert.match(manage(cwd,"inspect").tasks[0].steps, /检查接口更新/u);
+    }
+  }
+  assert.match(observe({ cwd, host: "editor", session: "new", event: "prompt", text: "继续" }), /检查接口/u);
+});
+
+test("native named input previews shared history before routing, without committing a claimed turn", async t => {
+  const { manage, observe } = await import("../build/continuity-store.mjs");
+  const { homedir } = await import("node:os");
+  const home = process.env.HOME;
+  const profile = process.env.USERPROFILE;
+  t.after(() => {
+    if (home === undefined) delete process.env.HOME; else process.env.HOME = home;
+    if (profile === undefined) delete process.env.USERPROFILE; else process.env.USERPROFILE = profile;
+  });
+  process.env.HOME = process.env.USERPROFILE = testDshHome;
+  assert.equal(homedir(),testDshHome);
+  const cwd = resolve(testDshHome,"named-continuity");
+  mkdirSync(cwd);
+  manage(cwd,"enable");
+  const seed = {host:"editor",session:"seed",cwd};
+  observe({...seed,event:"prompt",text:"以后先给结论"});
+  observe({...seed,event:"plan",steps:[{title:"复核 src/index.ts",status:"pending"}]});
+  const ctx = fakeContext();
+  apply(ctx,{skillPath,routing:{mode:"auto",configPath:resolve(cwd,"route.json")},memory:{mode:"auto",storePath:resolve(cwd,"memory.json")}});
+  const id = "named-continuity";
+  const message = userMessage("继续，做完让 reviewer 验收",id);
+  const events = [
+    {type:"turn/start",seq:1,data:{turn:1}},
+    {type:"agent/inbox/spliced",seq:2,data:{removedCount:1,inserted:[],target:"next-turn",start:0}},
+  ];
+  const agent = {phase:{turn:1},ctx:{on(){}},session:{id,header:{id,cwd},snapshotEvents:()=>events,
+    append(type,data){events.push({type,data,seq:events.length+1});}}};
+  const signal = new AbortController().signal;
+  ctx.captured.handlers.get("agent/inbox/claimed")({agent,turn:1,message});
+  await ctx.captured.handlers.get("system-prompt/assemble")({}, {agent,signal},async()=>({sections:ctx.captured.sections}));
+  const decision = await ctx.captured.handlers.get("agent/pre-step")({agent,turn:1,step:1,signal},
+    async()=>({kind:"enter",messages:[message]}));
+  assert.equal(ctx.captured.toolConditions.get("odai_memory")({agent}),true);
+  const data = JSON.stringify(decision.messages);
+  assert.match(data,/先给结论/u);
+  assert.match(data,/src\/index.ts/u);
+  observe({cwd,session:id,host:"dsh",event:"plan",steps:[]});
+  assert.equal(manage(cwd,"inspect").tasks.length,1);
+});

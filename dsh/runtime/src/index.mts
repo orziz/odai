@@ -347,7 +347,7 @@ export function apply(
   };
   installToolRuntime({
     appendEvent, bundled, config, ctx, evidence, explicitSkillPath,
-    hasSessionEvent, humanSafetyContinuityStorePath, logger, pendingResponsibilityGap, promptRuntime,
+    hasSessionEvent, humanSafetyContinuityStorePath, logger, memorySettingsFor, pendingResponsibilityGap, promptRuntime,
     responsibilityRoutingFor: (agent, turn = currentAgentTurn(agent)) => config.routing.mode !== "off"
       && (responsibilityRoutingAvailable(config.routing.mode, routingSnapshotFor(agent, turn)) || leadState(evidence.events(agent))?.enabled === true),
     responsibilityScopes, routeProtections, selectOutputForAgent,

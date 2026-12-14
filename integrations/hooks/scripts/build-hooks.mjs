@@ -10,6 +10,8 @@ import {
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import versions from "../../continuity/versions.json" with { type: "json" };
+
 const skillRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const runtimeSource = path.join(skillRoot, "scripts", "odai-hook.mjs");
 const policySource = path.join(skillRoot, "assets", "hooks-policy.example.json");
@@ -28,6 +30,13 @@ for (const host of hosts) {
   if (!supportedHosts.includes(host)) fail(`不支持的 host：${host}`);
 }
 
+if (args.continuity && !["all", "codex", "claude"].includes(args.host)) {
+  fail("该宿主尚无内置连续性事件映射，请使用通用事件接口。");
+}
+{
+  const { assertRepositoryVersionPolicy } = await import("../../../scripts/version-policy.mjs");
+  assertRepositoryVersionPolicy({ repoRoot: path.resolve(skillRoot, "../..") });
+}
 const outputRoot = path.resolve(args.out);
 mkdirSync(outputRoot, { recursive: true });
 for (const host of hosts) {
@@ -77,7 +86,7 @@ function buildAdapter(host, target) {
     } else if (host === "gemini") {
       writeJson(target, "gemini-extension.json", {
         name: "odai-hooks",
-        version: "0.1.0",
+        version: versions.hookPlugin,
         description: "Optional deterministic boundaries for odai.",
       });
       writeJson(target, "hooks/hooks.json", groupedHooks("${extensionPath}", host, "BeforeTool", "AfterAgent"));
@@ -90,6 +99,25 @@ function buildAdapter(host, target) {
     }
   }
 
+  if (args.continuity && ["codex", "claude"].includes(host)) {
+    copy(target, "scripts/versions.json", path.resolve(skillRoot, "../continuity/versions.json"));
+    metadata.continuity = { requires: "Node with node:sqlite", plans: host === "claude" ? ["TodoWrite","TaskCreate","TaskUpdate"] : ["update_plan"] };
+    copy(target, "scripts/continuity-store.mjs", path.resolve(skillRoot, "../continuity/continuity-store.mjs"));
+    copy(target, "scripts/continuity-hook.mjs", path.join(skillRoot, "scripts/continuity-hook.mjs"));
+    copy(target, "scripts/bridge.mjs", path.resolve(skillRoot, "../continuity/bridge.mjs"));
+    copy(target, "scripts/proposal-server.mjs", path.resolve(skillRoot, "../continuity/proposal-server.mjs"));
+    if (host === "claude") {
+      writeJson(target, ".mcp.json", { mcpServers: {
+        "odai-continuity": { command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/scripts/proposal-server.mjs",host] },
+      } });
+    } else {
+      // Codex expands PLUGIN_ROOT in hook commands but not MCP argv.
+      metadata.install += " For proposals register once: codex mcp add odai-continuity -- node /absolute/stable/path/to/codex/scripts/proposal-server.mjs codex";
+    }
+    metadata.capabilities.push("local-continuity");
+    metadata.install += " For continuity alone skip the policy file and run node <plugin>/scripts/bridge.mjs enable from the project.";
+    metadata.defaultBehavior = "Guardrails require project policy. Continuity separately requires user-level enablement for this directory.";
+  }
   writeJson(target, "ADAPTER.json", metadata);
 }
 
@@ -125,9 +153,15 @@ function groupedHooks(rootVariable, host, preEvent, stopEvent) {
       },
     ];
   }
+  if (args.continuity && ["codex", "claude"].includes(host)) {
+    const handler = { type: "command", command: `node "${rootVariable}/scripts/continuity-hook.mjs" ${host}`, timeout: 5 };
+    hooks.UserPromptSubmit = [{ hooks: [handler] }];
+    hooks.PostToolUse = [{ matcher: "^(update_plan|TodoWrite|TaskCreate|TaskUpdate|exec_command|shell_command|Bash)$", hooks: [handler] }];
+    if (host === "claude") hooks.PostToolUseFailure = [{ matcher: "^Bash$", hooks: [handler] }];
+  }
   const result = { hooks };
   if (host !== "gemini") {
-    result.description = "Optional odai boundaries. Inactive unless the project defines .odai/hooks.json.";
+    result.description = hooks.UserPromptSubmit ? "Project guards and separately enabled local continuity." : "Optional odai boundaries. Inactive unless the project defines .odai/hooks.json.";
   }
   return result;
 }
@@ -161,7 +195,7 @@ function copilotHooks() {
 function kimiManifest() {
   return {
     name: "odai-hooks",
-    version: "0.1.0",
+    version: versions.hookPlugin,
     description: "Optional deterministic boundaries for odai.",
     interface: {
       displayName: "odai Hooks",
@@ -186,7 +220,7 @@ function kimiManifest() {
 function pluginManifest(hostName) {
   return {
     name: "odai-hooks",
-    version: "0.1.0",
+    version: versions.hookPlugin,
     description: `Optional deterministic odai boundaries for ${hostName}.`,
   };
 }
@@ -195,7 +229,7 @@ function codexPluginManifest() {
   return {
     id: "odai-hooks",
     name: "odai-hooks",
-    version: "0.1.0",
+    version: versions.hookPlugin,
     description: "Optional deterministic boundaries for odai.",
     author: {
       name: "orzi",
@@ -249,6 +283,7 @@ function parseArgs(argv) {
     const value = argv[index];
     if (value === "--help" || value === "-h") result.help = true;
     else if (value === "--host") result.host = argv[++index] || "";
+    else if (value === "--continuity") result.continuity = true;
     else if (value === "--out") result.out = argv[++index] || "";
     else fail(`未知参数：${value}`);
   }
@@ -259,13 +294,13 @@ function printHelp() {
   console.log(`Build optional odai hook adapters.
 
 Usage:
-  node integrations/hooks/scripts/build-hooks.mjs --host <host|all> --out <directory>
+  node integrations/hooks/scripts/build-hooks.mjs --host <host|all> --out <directory> [--continuity]
 
 Hosts:
   ${supportedHosts.join(", ")}
 
-The builder never installs hooks or edits a target project. Each generated
-adapter is inactive until that project defines .odai/hooks.json.`);
+The builder never installs hooks or edits a target project. Guards use .odai/hooks.json.
+--continuity adds separately enabled local continuity to Codex and Claude.`);
 }
 
 function fail(message) {

@@ -52,7 +52,11 @@ export function assertRepositoryVersionPolicy(options = {}) {
     if (seen.has(key)) throw new Error(`version-policy.json maps ${key} more than once`);
     seen.add(key);
 
-    const document = JSON.parse(readFileSync(targetPath, "utf8"));
+    const source = readFileSync(targetPath, "utf8");
+    // The standalone installer must run from the existing skill bundle.
+    const document = entry.path === "skills/odai-orchestration/scripts/install-routing.mjs"
+      ? { routingInstallVersion: /^const routingInstallVersion = (\d+);$/mu.exec(source)?.[1] }
+      : JSON.parse(source);
     const value = readField(document, entry.field, label);
     versions.push(Object.freeze({
       path: entry.path,

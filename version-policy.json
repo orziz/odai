@@ -48,6 +48,26 @@
       "path": "skills/odai-orchestration/manifest.json",
       "field": "schemaVersion",
       "label": "Odai orchestration schema version"
+    },
+    {
+      "path": "integrations/continuity/versions.json",
+      "field": "protocol",
+      "label": "Odai continuity protocol"
+    },
+    {
+      "path": "integrations/continuity/versions.json",
+      "field": "schema",
+      "label": "Odai continuity schema"
+    },
+    {
+      "path": "skills/odai-orchestration/scripts/install-routing.mjs",
+      "field": "routingInstallVersion",
+      "label": "routingInstallVersion"
+    },
+    {
+      "path": "integrations/continuity/versions.json",
+      "field": "hookPlugin",
+      "label": "hookPlugin"
     }
   ]
 }

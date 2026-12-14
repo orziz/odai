@@ -33,6 +33,10 @@ test("repository policy covers every current owned version carrier", () => {
       "skills/odai-orchestration/manifest.json#version",
       "skills/odai-orchestration/manifest.json#governanceContract",
       "skills/odai-orchestration/manifest.json#schemaVersion",
+      "integrations/continuity/versions.json#protocol",
+      "integrations/continuity/versions.json#schema",
+      "skills/odai-orchestration/scripts/install-routing.mjs#routingInstallVersion",
+      "integrations/continuity/versions.json#hookPlugin",
     ],
   );
 });

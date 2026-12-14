@@ -20,7 +20,7 @@ test("bundle patch resolves the packaged runtime through the package export", as
   assert.doesNotMatch(patch, /roles:|planner:|executor:|reviewer:|model:|reasoningEffort:|maxTokens:/u);
   assert.doesNotMatch(patch, /name: \.\/runtime/u);
   assert.equal(metadata.bin["odai-dsh-plugin"], "./build/bin/odai-dsh-plugin.mjs");
-  assert.equal(metadata.engines.node, ">=22.15.0");
+  assert.equal(metadata.engines.node, "^24.22.3 || >=26.13.1");
   assert.ok(metadata.files.includes("build/bin"));
   assert.equal(
     metadata.files.some((entry) => entry.includes("tests") || entry.includes("scripts")),

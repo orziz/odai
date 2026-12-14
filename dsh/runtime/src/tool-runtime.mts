@@ -1,3 +1,5 @@
+import { needsProposal } from "./continuity-store.mjs";
+import { canOfferSharing, continuityResult } from "./continuity.mjs";
 import { leadState, leadTaskId, leadGap, isLeadWriteTool } from "./lead-mode.mjs";
 import { classifyPendingReviewerText } from "./router.mjs";
 import { extractLatestUserText } from "./router.mjs";
@@ -20,7 +22,7 @@ import { createResponsibilityReturnTool } from "./responsibility-return.mjs";
 import type { ResponsibilityReturnResult } from "./responsibility-return.mjs";
 import type { ResponsibilityScopeOwner } from "./responsibility-scope.mjs";
 import { createSkillSourceConfigTool } from "./skill-source-config.mjs";
-import { createSemanticMemoryTool, latestDirectUserMessage } from "./semantic-memory.mjs";
+import { createSemanticMemoryTool, currentDirectInput, latestDirectUserMessage } from "./semantic-memory.mjs";
 import { readSkillBundleFile } from "./skill-bundle.mjs";
 import type { SkillBundle } from "./skill-bundle.mjs";
 import { currentAgentTurn, sharedSkillSelection } from "./skill-selection-state.mjs";
@@ -44,6 +46,7 @@ interface ToolRuntimeDependencies {
   hasSessionEvent(agent: DshAgent, type: string, predicate: (data: RuntimeEventData) => boolean): boolean;
   humanSafetyContinuityStorePath: string;
   logger: RuntimeLogger;
+  memorySettingsFor(agent: DshAgent): { mode: string };
   pendingResponsibilityGap(agent: DshAgent, turn: number | undefined, step: number, settle?: boolean): ResponsibilityGapProposal | undefined;
   promptRuntime: PromptInstaller;
   responsibilityRoutingFor(agent: DshAgent, turn?: number): boolean;
@@ -92,7 +95,10 @@ export function installToolRuntime(deps: ToolRuntimeDependencies): void {
   const activeToolsFor = (agent: DshAgent, activation: ContextActivation, options: ExposureOptions): readonly string[] => {
     const child = isSubagentSession(agent);
     const policy = executionRestrictionFor(agent);
-    return activeOdaiToolNames(activation, {
+    const message = !child && !responsibilityScopes.has(agent) && currentDirectInput(agent, { minimum: "claimed" })?.message;
+    const shared = message && needsProposal(extractLatestUserText([message]))
+      && deps.memorySettingsFor(agent).mode === "auto" && canOfferSharing(agent.session);
+    return activeOdaiToolNames(shared ? { ...activation, memory: true } : activation, {
       child,
       responsibilityReturn: options.responsibilityReturn === true || isReadOnlyResponsibility(agent),
       reviewEvidence: child && Boolean(managedReviewEvidenceReader(agent)),
@@ -242,6 +248,7 @@ export function installToolRuntime(deps: ToolRuntimeDependencies): void {
     },
   }));
   register(createSemanticMemoryTool(config.memory.storePath, {
+    restricted: (agent) => responsibilityScopes.has(agent),
     configuredMode: config.memory.mode,
     onChanged(agent, data) {
       appendEvent(agent, "odai/memory-changed", data);
@@ -379,6 +386,18 @@ export function installToolRuntime(deps: ToolRuntimeDependencies): void {
     }
     const summary = summarizeToolResult(execution, result);
     if (hasSessionEvent(execution.agent, "odai/tool-observed", (data) => data?.callId === summary.callId)) return;
+    if (["bash", "pwsh", "todo_write"].includes(execution.name) && !isSubagentSession(agent)
+        && !responsibilityScopes.has(agent) && deps.memorySettingsFor(agent).mode === "auto") {
+      try {
+        const notice = continuityResult(agent.session, execution, result);
+        if (notice) {
+          const notify = agent.steer ?? agent.inject;
+          if (notify) notify.call(agent, pluginMessage(notice, "Odai local continuity"));
+          else logger.warn(notice);
+        }
+      }
+      catch { logger.warn("Odai local continuity unavailable for tool result"); }
+    }
     repeatedFailure.observe(execution, result);
     appendEvent(execution.agent, "odai/tool-observed", summary);
   });

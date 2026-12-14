@@ -1004,3 +1004,62 @@ test("memory mode is user-controlled and every child action is denied", async ()
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("shared project preferences have one writer, an inspectable source and exact natural deletion", async t => {
+  const { manage, observe } = await import("../build/continuity-store.mjs");
+  const { continuityPrompt, continuityResult } = await import("../build/continuity.mjs");
+  const { homedir } = await import("node:os");
+  const cwd = mkdtempSync(resolve(tmpdir(),"odai-shared-"));
+  const previous = { HOME:process.env.HOME, USERPROFILE:process.env.USERPROFILE };
+  t.after(() => {
+    for (const [key,value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+    rmSync(cwd,{recursive:true,force:true});
+  });
+  process.env.HOME = process.env.USERPROFILE = cwd;
+  assert.equal(homedir(),cwd);
+  const store = resolve(cwd,"memory.json");
+  const {chmodSync} = await import("node:fs");
+  mkdirSync(resolve(cwd,".odai"));
+  if (process.platform !== "win32") chmodSync(resolve(cwd,".odai"),0o775);
+  const old = agentFor({id:"old",cwd,text:"我偏好先给结论"});
+  assert.equal(capture(store,old)[0].changed,true);
+  assert.equal(retrieveSemanticMemories({storePath:store,cwd,query:"先给结论"}).length,1);
+  if (process.platform !== "win32") chmodSync(resolve(cwd,".odai"),0o700);
+  manage(cwd,"enable");
+  assert.equal(continuityPrompt(old.agent.session,"你好",false),"");
+  observe({cwd,host:"editor",session:"test",event:"prompt",text:"以后先讲过程"});
+  manage(cwd,"disable");
+  assert.equal(retrieveSemanticMemories({storePath:store,cwd,query:"先给结论"}).length,0);
+  manage(cwd,"enable");
+  manage(cwd,"forget-preferences");
+  const tool = createSemanticMemoryTool(store);
+  const text = "我偏好分段说明理由";
+  const fixture = agentFor({id:"p",cwd,text});
+  const {agent} = fixture;
+  continuityPrompt(agent.session,text,true,fixture.message.id);
+  assert.equal(capture(store,fixture).length,0);
+  const call = args => tool.execute(args,toolExecution(tool,agent));
+  const share = proposal => call({action:"share",proposal:JSON.stringify(proposal)});
+  const value = "分段说明理由";
+  await share({kind:"preference",key:"style",value});
+  assert.match((await call({action:"inspect"})).shared,/分段说明理由/u);
+  assert.match((await call({action:"search",query:value})).shared,/分段说明理由/u);
+  assert.doesNotMatch((await call({action:"search",query:"unrelated"})).shared,/分段说明理由/u);
+  assert.throws(()=>share({kind:"preference",key:"other",value:"伪造用户偏好"}));
+  continuityResult(agent.session,{name:"bash",arguments:{command:"npm run verify:project",workdir:cwd}},{value:{exitCode:0}});
+  await share({kind:"lesson",method:"npm run verify:project",problem:"生成产物漂移",evidence:"生成后构建通过",approach:"先生成再检查",expiresWhen:"生成方式变化"});
+  assert.equal(manage(cwd,"inspect").experience.length,1);
+  await share({kind:"checkpoint",goal:"交付文档",remaining:"校对引用",pendingActions:"尚未发送"});
+  const history = observe({cwd,host:"other",session:"resume",event:"prompt",text:"继续"});
+  assert.match(history,/校对引用/u);
+  const forgetting = agentFor({id:"f",cwd,text:"删除偏好：分段"});
+  assert.equal((await tool.execute({action:"forget"},toolExecution(tool,forgetting.agent))).changed,true);
+  assert.equal(manage(cwd,"inspect").preferences.length,0);
+  const preflight = await call({action:"clear-shared"});
+  assert.equal(preflight.changed,false);
+  const clearing = agentFor({id:"c",cwd,text:preflight.authorizationPhrase});
+  assert.equal((await tool.execute({action:"clear-shared"},toolExecution(tool,clearing.agent))).changed,true);
+  assert.equal(manage(cwd,"inspect").tasks.length,0);
+});

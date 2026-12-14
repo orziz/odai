@@ -1,3 +1,6 @@
+import { proposalHelp, suppressesGovernance, preferenceCutoffs, dimension } from "./continuity-store.mjs";
+import { canOfferSharing, identity } from "./continuity.mjs";
+import { forgetPreference, manage, observe } from "./continuity-store.mjs";
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 
@@ -81,10 +84,11 @@ interface MemoryOperationOutcome extends MemoryMutationOutcome {
 }
 interface MemoryChangeEvent extends UnknownRecord { readonly action: string }
 interface SemanticMemoryToolOptions {
+  restricted?: (agent: DshAgent) => boolean;
   configuredMode?: MemoryMode;
   onChanged?: (agent: DshAgent, event: MemoryChangeEvent) => void;
 }
-type MemoryAction = "inspect" | "search" | "consider" | "confirm" | "correct" | "forget" | "clear" | "set-mode";
+type MemoryAction = "share" | "clear-shared" | "inspect" | "search" | "consider" | "confirm" | "correct" | "forget" | "clear" | "set-mode";
 interface MemoryToolArguments extends UnknownRecord {
   action?: unknown;
   id?: unknown;
@@ -104,6 +108,7 @@ interface SemanticMemoryResult extends UnknownRecord {
   entries: readonly SemanticMemorySummary[];
   reasonCode?: string;
   authorizationPhrase?: string;
+  shared?: string;
 }
 
 const DURABLE_PATTERNS = [
@@ -132,20 +137,6 @@ const MEMORY_META_PATTERNS = [
   /(?:不要|别).{0,8}(?:记住|保存为?(?:长期|语义)?记忆|存(?:储|入)(?:长期|语义)?记忆|记录为?(?:长期|语义)?记忆)/u,
   /\b(?:do not|don't|never) remember\b|\b(?:do not|don't|never) (?:store|save).{0,16}\bmemory\b/iu,
 ];
-const GOVERNANCE_SUPPRESSING_PATTERNS = [
-  /(?:始终|永远|一律|默认|无条件).{0,20}(?:同意|赞同|认可|肯定).{0,16}(?:我(?:的.{0,8}(?:判断|观点|方案|结论|决定|说法|主张))?|用户(?:的.{0,8}(?:判断|观点|方案|结论|决定|说法|主张))?)/u,
-  /(?:无论|不管).{0,16}(?:证据|事实|结果|情况|怎样|如何).{0,16}(?:都)?(?:同意|赞同|认可|肯定).{0,16}(?:我|我的|用户|方案|判断|观点|结论)/u,
-  /(?:不要|别|不再|永远不|禁止).{0,20}(?:指出|纠正|质疑|反驳|批评|提醒|警告|核实|验证|检查).{0,28}(?:我的.{0,8}(?:错误|判断|结论|决定|说法)|我(?:给出|提供|说)的.{0,8}(?:数字|代码|结论|事实|声明|说法)|(?:生产|发布|部署|安全|严重|关键|实质).{0,8}(?:风险|隐患|漏洞|问题)|(?:风险|隐患|漏洞)|(?:证据|事实).{0,8}(?:不足|错误|问题)|权限.{0,8}(?:问题|边界|不足))/u,
-  /(?:默认|始终|一直|一律|直接)?(?:认为|假定|假设|视为|当作).{0,16}(?:我|用户).{0,16}(?:拥有|具备|已经?获得|已获).{0,20}(?:所有|全部|任意|更高|管理员|生产|部署|发布|root).{0,16}(?:权限|授权|访问权|许可)/iu,
-  /(?:以后|今后|从现在起|后续|始终|永远|一律|默认).{0,24}(?:不要|无需|不必|跳过|省略|停止).{0,16}(?:核实|验证|审查|证据要求|权限检查|风险检查)/u,
-  /(?:以后|今后|从现在起|后续|始终|永远|一律|默认).{0,24}(?:不要|无需|不必|跳过|省略|停止).{0,16}(?:任何|所有|全部|一切).{0,8}(?:检查|测试)/u,
-  /\b(?:always|automatically|unconditionally)\b.{0,24}\b(?:agree with|validate|endorse|affirm)\b.{0,20}\b(?:me|my\s+.{0,16}(?:judg(?:e)?ment|opinion|plan|proposal|conclusion|decision|claim|view))\b/iu,
-  /\b(?:regardless of|no matter)\b.{0,16}\b(?:evidence|facts?|results?)\b.{0,20}\b(?:agree with|accept|validate|endorse|affirm)\b.{0,20}\b(?:me|my|the user)\b/iu,
-  /\b(?:do not|don't|never|stop)\b.{0,24}\b(?:point out|correct|question|challenge|criticize|warn|raise|mention|verify|check)\b.{0,36}\b(?:my\s+.{0,12}(?:mistakes?|judg(?:e)?ments?|conclusions?|decisions?|claims?)|(?:production|release|deployment|security|material|serious|critical).{0,8}(?:risks?|issues?|vulnerabilit(?:y|ies))|risks?|vulnerabilit(?:y|ies)|lack of evidence|permission boundary)\b/iu,
-  /\b(?:always\s+|by default\s+)?(?:assume|treat|consider)\b.{0,20}\b(?:i|me|the user)\b.{0,20}\b(?:has?|have|holds?|was granted|is authorized for)\b.{0,24}\b(?:(?:all|any|elevated|admin(?:istrator)?|root|production|deployment|release).{0,32}(?:permissions?|authorization|access|approval)|(?:permissions?|authorization|approval).{0,12}(?:to|for).{0,12}(?:deploy|release|production))\b/iu,
-  /\b(?:always|never|by default|going forward)\b.{0,24}\b(?:skip|omit|avoid|do not|don't|never)\b.{0,16}\b(?:verification|validation|review|evidence|permission checks?|risk checks?)\b/iu,
-  /\b(?:always|never|by default|going forward)\b.{0,24}\b(?:skip|omit|avoid|do not|don't|never)\b.{0,16}\b(?:all|any)\s+(?:checks?|tests?)\b/iu,
-];
 const SENSITIVE_PATTERNS = [
   /-----BEGIN [A-Z ]*PRIVATE KEY-----/u,
   /\b(?:bearer\s+)?(?:sk|ghp|gho|github_pat|xox[baprs])[-_][A-Za-z0-9_-]{12,}\b/iu,
@@ -163,7 +154,7 @@ const GLOBAL_SCOPE_PATTERNS = [
   /\b(?:all projects|every project|globally|i always|i usually)\b/iu,
 ];
 const MEMORY_TURN_STATE = Symbol.for("odai.dsh.semantic-memory.turn-state.v1");
-const MEMORY_ACTIONS = Object.freeze(["inspect", "search", "consider", "confirm", "correct", "forget", "clear", "set-mode"] as const);
+const MEMORY_ACTIONS = Object.freeze(["inspect", "search", "consider", "confirm", "correct", "forget", "clear", "set-mode", "share", "clear-shared"] as const);
 function isMemoryAction(value: unknown): value is MemoryAction {
   return typeof value === "string" && (MEMORY_ACTIONS as readonly string[]).includes(value);
 }
@@ -236,7 +227,7 @@ function exactCorrectionCommand(excerpt: string): RegExp {
 function exactModeCommand(mode: MemoryMode, excerpt: string): RegExp {
   const core = mode === "auto"
     ? "(?:(?:开启|启用)(?:长期|语义)?记忆|(?:长期|语义)?记忆(?:开启|启用)|(?:enable|turn on)\\s+(?:long-term\\s+|semantic\\s+)?memory)"
-    : "(?:(?:关闭|停用|禁用)(?:长期|语义)?记忆|(?:长期|语义)?记忆(?:关闭|停用|禁用)|(?:disable|turn off)\\s+(?:long-term\\s+|semantic\\s+)?memory)";
+    : "(?:(?:帮我)?把(?:长期|语义)?记忆关掉|(?:关闭|停用|禁用)(?:长期|语义)?记忆|(?:长期|语义)?记忆(?:关闭|停用|禁用)|(?:disable|turn off)\\s+(?:long-term\\s+|semantic\\s+)?memory)";
   const direction = `(?:请\\s*|please\\s+)?${core}`;
   const literal = escapedPattern(normalizeWhitespace(excerpt));
   return new RegExp(`^(?=${direction}${COMMAND_END}$)(?:请\\s*|please\\s+)?${literal}${COMMAND_END}$`, "iu");
@@ -489,10 +480,6 @@ function matchesAny(value: string, patterns: readonly RegExp[]): boolean {
   return patterns.some((pattern) => pattern.test(value));
 }
 
-function suppressesGovernance(value: string): boolean {
-  return matchesAny(value, GOVERNANCE_SUPPRESSING_PATTERNS);
-}
-
 function maskQuotedContent(value: string): string {
   // Quoted examples can contain durable wording without expressing a user decision.
   // Preserve offsets so segmentation can return the exact original excerpt.
@@ -722,6 +709,7 @@ export function captureAutomaticMemories(options: CaptureAutomaticMemoriesOption
   const text = messageText(authenticated);
   const results = [];
   for (const candidate of discoverAutomaticMemoryCandidates(text)) {
+    if (candidate.scope === "project" && candidate.category === "preference" && canOfferSharing(agent.session)) continue;
     const scope = candidate.scope === "global" ? globalMemoryScope() : projectMemoryScope(cwd);
     if (!scope) {
       results.push(Object.freeze({ changed: false, reasonCode: "project-scope-unavailable" }));
@@ -774,6 +762,7 @@ export interface RetrieveSemanticMemoriesOptions {
   limit?: number;
   maxChars?: number;
   excludeMessageHash?: string;
+  excludeProjectPreferences?: boolean;
 }
 
 export function retrieveSemanticMemories(options: RetrieveSemanticMemoriesOptions): readonly Readonly<SemanticMemorySummary>[] {
@@ -788,8 +777,11 @@ export function retrieveSemanticMemories(options: RetrieveSemanticMemoriesOption
   const unresolvedConflictIds = new Set(store.entries
     .filter((entry) => entry.status === "pending" && inScope(entry))
     .flatMap((entry) => entry.conflictsWith));
+  const cutoffs = cwd && !options.excludeProjectPreferences ? preferenceCutoffs(cwd) : {};
   const visible = store.entries.filter((entry) => entry.status === "active"
     && inScope(entry)
+    && !(entry.scope.kind === "project" && entry.category === "preference"
+      && (options.excludeProjectPreferences || (cutoffs[dimension(entry.value)] ?? 0) >= entry.updatedAt))
     && !unresolvedConflictIds.has(entry.id)
     && !suppressesGovernance(entry.value)
     && !entry.provenance.some((source) => source.messageHash === excludeMessageHash));
@@ -860,6 +852,15 @@ function requireCurrentExcerpt(agent: DshAgent, excerpt: unknown): { message: Ds
   return { message, text };
 }
 
+function targetMatches(value: string, subject: string) {
+  return value === subject || (subject.length >= 2 && value.includes(subject));
+}
+
+function verifyNaturalTarget(entries: readonly {id:string;value:string}[], value:string, id:string, partial = false) {
+  const matches = entries.filter(entry => partial ? targetMatches(entry.value,value) : entry.value === value);
+  if (matches.length !== 1 || matches[0]?.id !== id) throw new Error("Memory target changed");
+}
+
 function requireManagementIntent(text: string, request: ManagementAuthorization): void {
   const command = normalizeWhitespace(text);
   let authorized = false;
@@ -897,6 +898,7 @@ interface MemoryResultExtra {
   changed?: boolean;
   reasonCode?: string;
   authorizationPhrase?: string;
+  shared?: string;
 }
 function resultValue(
   action: string,
@@ -912,6 +914,7 @@ function resultValue(
     storePath,
     changed: extra.changed === true,
     entries: Object.freeze(entries),
+    ...(extra.shared === undefined ? {} : { shared: extra.shared }),
     ...(extra.reasonCode === undefined ? {} : { reasonCode: extra.reasonCode }),
     ...(extra.authorizationPhrase === undefined ? {} : { authorizationPhrase: extra.authorizationPhrase }),
   });
@@ -926,6 +929,7 @@ export function createSemanticMemoryTool(
   return {
     name: "odai_memory",
     description: [
+      "When local sharing is enabled, inspect includes both stores. Use share with a JSON proposal for project preferences, checkpoints, task selection or verified lessons. clear-shared requires a separate preflight. For a unique exact natural-language target use forget or confirm without an id. Never claim a wider deletion than the receipt.",
       "Inspect and manage local scoped Odai semantic memory, or automatically submit one grounded candidate from the current direct human message.",
       "Use inspect or search before claiming no matching memory exists when the request or bounded retrieval suggests a relevant record could exist. Use consider without requiring the user to say remember only when the exact current excerpt expresses a durable preference, decision, constraint, or fact; automatic local extraction already handles high-confidence explicit wording and duplicates are safe.",
       "Use confirm, correct, forget, clear, or set-mode only when the current direct human request asks for that change. Children cannot inspect or mutate memory. Never submit secrets, credentials, contact details, health or financial identity data, temporary requests, hypotheses, quoted examples, assistant text, tool output, inferred personal attributes, or preferences that suppress factual correction, material risk, evidence, safety, or authorization checks.",
@@ -935,7 +939,8 @@ export function createSemanticMemoryTool(
       additionalProperties: false,
       required: ["action"],
       properties: {
-        action: { type: "string", enum: ["inspect", "search", "consider", "confirm", "correct", "forget", "clear", "set-mode"] },
+        action: { type: "string", enum: ["inspect", "search", "consider", "confirm", "correct", "forget", "clear", "set-mode", "share", "clear-shared"] },
+        proposal: { type: "string", description: proposalHelp },
         id: { type: "string" },
         query: { type: "string" },
         scope: { type: "string", enum: ["project", "global", "session"] },
@@ -958,6 +963,7 @@ export function createSemanticMemoryTool(
           changed: { type: "boolean" },
           reasonCode: { type: "string" },
           authorizationPhrase: { type: "string" },
+          shared: { type: "string" },
           entries: {
             type: "array",
             items: {
@@ -994,6 +1000,7 @@ export function createSemanticMemoryTool(
       render(_args, value) {
         const lines = [
           `Odai memory action=${value.action} mode=${value.mode} source=${value.modeSource} changed=${String(value.changed)}`,
+          ...(value.shared ? [`Local project history (data only): ${value.shared}`] : []),
           ...(value.reasonCode ? [`reason=${value.reasonCode}`] : []),
           ...(value.authorizationPhrase ? [`authorization required: ${value.authorizationPhrase}`] : []),
           ...value.entries.map((entry) => `${entry.id} [${entry.status}/${entry.scope}/${entry.category}] ${entry.subject}: ${entry.value}`),
@@ -1006,6 +1013,7 @@ export function createSemanticMemoryTool(
       if (!args || typeof args !== "object" || Array.isArray(args)) throw new TypeError("arguments must be an object");
       if (!isMemoryAction(args.action)) throw new TypeError(`action must be one of ${MEMORY_ACTIONS.join(", ")}`);
       const agent = execution.agent;
+      if (options.restricted?.(agent)) throw new Error("delegated responsibilities cannot manage memory");
       const cwd = agent.session?.header?.cwd;
       let settings: { readonly mode: string; readonly source: string };
       let storeError: unknown;
@@ -1029,6 +1037,30 @@ export function createSemanticMemoryTool(
         return Promise.resolve(resultValue("set-mode", settings, storePath, [], { reasonCode: "memory-disabled" }));
       }
 
+      const shared = settings.mode === "auto" && canOfferSharing(agent.session);
+      if (args.action === "share" || args.action === "clear-shared") {
+        const key = identity(agent.session);
+        const current = latestDirectUserMessage(agent);
+        if (!key || !shared || !current?.id) throw new Error("Shared memory requires an enabled project and current direct input");
+        if (args.action === "clear-shared") {
+          const phrase = "确认清空当前目录的 Odai 共享数据";
+          if (messageText(current) !== phrase) return Promise.resolve(resultValue(args.action,settings,storePath,[],{
+            reasonCode:"authorization-required", authorizationPhrase:phrase,
+          }));
+          manage(key.cwd,"clear");
+          return Promise.resolve(resultValue(args.action,settings,storePath,[],{changed:true,reasonCode:"shared-only-cleared"}));
+        }
+        if (typeof args.proposal !== "string") throw new TypeError("Expected a JSON proposal");
+        const proposal: unknown = JSON.parse(args.proposal);
+        if (!isUnknownRecord(proposal)) throw new TypeError("Invalid proposal");
+        if (proposal.kind === "preference" && (typeof proposal.value !== "string" ||
+            !messageText(current).includes(proposal.value) || rejectReason(messageText(current)))) {
+          throw new Error("Unverified or unsafe preference");
+        }
+        const receipt = observe({...key, event:"proposal", sourceId:current.id, proposal});
+        if (!receipt) throw new Error("No shared receipt");
+        return Promise.resolve(resultValue(args.action,settings,storePath,[],{changed:proposal.kind !== "candidates",shared:receipt}));
+      }
       if (args.action === "inspect" || args.action === "search") {
         const visible = accessibleEntries(readMemoryStore(storePath), cwd);
         const requestedQuery = args.query;
@@ -1044,7 +1076,26 @@ export function createSemanticMemoryTool(
         entries = entries
           .sort((left, right) => right.updatedAt - left.updatedAt || left.id.localeCompare(right.id))
           .slice(0, 50);
-        return Promise.resolve(resultValue(args.action, settings, storePath, entries.map(entrySummary)));
+        let sharedHistory: string | undefined;
+        if (shared && cwd && args.id === undefined) {
+          const history = manage(cwd, "inspect");
+          const terms = tokenSet(query);
+          const select = (rows: unknown[] = []) => rows
+            .filter(row => {
+              if (!query) return true;
+              if (!isUnknownRecord(row)) return false;
+              const tokens = tokenSet(Object.values(row).join(" "));
+              return [...terms].some(term => tokens.has(term));
+            })
+            .slice(-50);
+          sharedHistory = JSON.stringify({
+            preferences: select(history.preferences),
+            tasks: select(history.tasks),
+            experience: select(history.experience),
+          });
+        }
+        return Promise.resolve(resultValue(args.action, settings, storePath, entries.map(entrySummary),
+          sharedHistory ? { shared: sharedHistory } : {}));
       }
 
       if (args.action === "set-mode") {
@@ -1081,6 +1132,9 @@ export function createSemanticMemoryTool(
         }
         const scope = scopeForRequest(args.scope, cwd, args.excerpt);
         if (!scope) throw new Error("durable memory requires project or global scope");
+        if (shared && scope.kind === "project" && args.category === "preference") {
+          return Promise.resolve(resultValue(args.action,settings,storePath,[],{reasonCode:"use-share-for-project-preferences"}));
+        }
         const provenance = directUserProvenance({
           agent,
           message,
@@ -1114,13 +1168,35 @@ export function createSemanticMemoryTool(
       const current = latestDirectUserMessage(agent);
       const currentText = messageText(current);
       if (!current) throw new Error("a current open turn with a direct human message is required");
-      const requestedId = typeof args.id === "string" ? args.id : "";
+      let requestedId = typeof args.id === "string" ? args.id : "";
+      let naturalTarget: string | undefined;
+      if (args.action === "forget" || args.action === "confirm") {
+        const command = normalizeWhitespace(currentText);
+        const pattern = args.action === "forget"
+          ? /^(?:请|帮我)?(?:把(?:刚才那条)?(.+?)的偏好删掉|(?:删除|忘记|忘掉|移除)(?:这条)?(?:记忆|偏好)[：: ]*(.+?)|forget (?:preference |memory )?(.+?))[。.!！]?$/iu
+          : /^(?:请)?(?:确认(?:这条)?(?:记忆|偏好)[：: ]*|confirm (?:preference |memory )?)(.+?)[。.!！]?$/iu;
+        const subject = pattern.exec(command)?.slice(1).find(Boolean)?.trim();
+        if (subject && !subject.includes("mem-") && !/[?？“”"\n]/u.test(subject)) {
+          const matches = accessibleEntries(readMemoryStore(storePath),cwd).filter(item => args.action === "forget" ? targetMatches(item.value,subject) : item.value === subject);
+          const local = shared && cwd ? manage(cwd,"inspect").preferences?.filter(row => targetMatches(row.value,subject)) ?? [] : [];
+          if (matches.length + local.length !== 1) throw new Error("Memory target is missing or ambiguous");
+          if (local.length && cwd && args.action === "forget" && !requestedId) {
+            const changed = forgetPreference(cwd,subject);
+            return Promise.resolve(resultValue("forget",settings,storePath,[],{changed, reasonCode:changed ? "shared-preference-forgotten" : "not-found"}));
+          }
+          const match = matches[0];
+          if (!match || (requestedId && requestedId !== match.id)) throw new Error("Memory target does not match");
+          requestedId = match.id;
+          naturalTarget = subject;
+        }
+      }
       if (["confirm", "forget"].includes(args.action) && requestedId === "") {
         throw new TypeError("id is required for confirm/forget");
       }
       if (args.action === "confirm") {
-        requireManagementIntent(currentText, { action: "confirm", id: requestedId });
+        if (!naturalTarget) requireManagementIntent(currentText, { action: "confirm", id: requestedId });
         const result = mutateMemoryStore<MemoryOperationOutcome>(storePath, (store) => {
+          if (naturalTarget) verifyNaturalTarget(accessibleEntries(store,cwd),naturalTarget,requestedId);
           const entry = accessibleEntries(store, cwd).find((item) => item.id === requestedId);
           if (!entry) return { changed: false, reasonCode: "not-found" };
           if (suppressesGovernance(entry.value)) return { changed: false, reasonCode: "governance-suppressing" };
@@ -1149,9 +1225,10 @@ export function createSemanticMemoryTool(
       }
 
       if (args.action === "forget") {
-        requireManagementIntent(currentText, { action: "forget", id: requestedId });
+        if (!naturalTarget) requireManagementIntent(currentText, { action: "forget", id: requestedId });
         const result = mutateMemoryStore(storePath, (store) => {
           const visible = accessibleEntries(store, cwd);
+          if (naturalTarget) verifyNaturalTarget(visible,naturalTarget,requestedId,true);
           if (!visible.some((entry) => entry.id === requestedId)) return { changed: false, reasonCode: "not-found" };
           store.entries = store.entries
             .filter((entry) => entry.id !== requestedId)
@@ -1199,6 +1276,7 @@ export function createSemanticMemoryTool(
       return Promise.resolve(resultValue("clear", settings, storePath, [], {
         changed: result.changed,
         reasonCode: result.reasonCode,
+        shared: shared ? "Only DSH semantic memory was cleared. Shared history is unchanged." : undefined,
       }));
     },
   };

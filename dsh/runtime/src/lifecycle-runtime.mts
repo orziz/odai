@@ -1,3 +1,4 @@
+import { canOfferSharing, continuityPrompt } from "./continuity.mjs";
 import { recognizeLeadSwitch, leadState, leadTaskId, leadGap, parseLeadVerdict } from "./lead-mode.mjs";
 
 import {
@@ -566,8 +567,10 @@ export function installLifecycleRuntime(deps: LifecycleDependencies): void {
           append(type, data) { appendEvent(owner, type, data); },
         });
         const settings = memorySettingsFor(owner, turn);
-        if (step === 1 && settings.mode === "auto" && claimSemanticMemoryTurn(owner, turn, step, `capture:${message.id}`)) {
+        if (!responsibilityScopes.has(owner) && step === 1 && settings.mode === "auto" && claimSemanticMemoryTurn(owner, turn, step, `capture:${message.id}`)) {
           try {
+            try { continuityPrompt(session, extractLatestUserText([message]), true, message.id); }
+            catch { logger.warn("Odai local continuity unavailable for committed message"); }
             const captured = captureAutomaticMemories({ storePath: config.memory.storePath, mode: settings.mode,
               agent: owner, message, turn, cwd: session.header.cwd }).filter((entry) => entry.changed);
             if (captured.length) appendEvent(owner, "odai/memory-processed", {
@@ -886,6 +889,67 @@ export function installLifecycleRuntime(deps: LifecycleDependencies): void {
       const directMessage = latestDirectUserMessage(agent, suppliedDirectMessages, { turn });
       const namedNotice = recognizeDirectNames(agent, turn, step, directMessage);
       if (namedNotice) downstream = { ...downstream, messages: [...downstream.messages, namedNotice] };
+      // Recall is independent of routing. Only committed human input may change stored state.
+      if (!subagentSession && !responsibilityScopes.has(agent) && step === 1 && claimSemanticMemoryTurn(agent, turn, step)) {
+        const settings = memorySettingsFor(agent, turn);
+        const message = previewInput?.message;
+        const query = extractRoutingText(downstream.messages, sessionEvents(agent?.session)).slice(0, config.routing.maxInputChars);
+        let retrieved: readonly SemanticMemorySummary[] = [];
+        let captured: readonly UnknownRecord[] = [];
+        let error;
+        if (settings.mode === "auto" && message) {
+          try {
+            try {
+              const note = continuityPrompt(agent.session, extractLatestUserText([message]), Boolean(directMessage), message.id);
+              if (note) downstream = { ...downstream, messages: [...downstream.messages, pluginMessage(note, "Odai local continuity")] };
+            } catch { logger.warn("Odai local continuity unavailable for request"); }
+            retrieved = retrieveSemanticMemories({
+              storePath: config.memory.storePath,
+              query,
+              cwd: agent?.session?.header?.cwd,
+              excludeProjectPreferences: canOfferSharing(agent.session),
+              limit: config.memory.maxRetrieved,
+            });
+            if (directMessage && claimSemanticMemoryTurn(agent, turn, step, `capture:${message.id}`)) {
+              captured = captureAutomaticMemories({
+                storePath: config.memory.storePath, mode: settings.mode, agent, message, turn,
+                cwd: agent?.session?.header?.cwd,
+              });
+            }
+          } catch (memoryError) {
+            error = memoryError instanceof Error ? memoryError.message : String(memoryError);
+            logger.warn(`Odai semantic memory processing failed closed for this turn: ${error}`);
+            retrieved = [];
+            captured = [];
+          }
+        }
+        const captureEvidence = captured.filter((result) => result.changed);
+        if (retrieved.length > 0 || captureEvidence.length > 0 || error) {
+          appendEvent(agent, "odai/memory-processed", {
+            turn,
+            step,
+            mode: settings.mode,
+            source: settings.source,
+            retrievedIds: retrieved.map((entry) => entry.id),
+            captures: captureEvidence.map((result) => ({
+              changed: true,
+              reasonCode: result.reasonCode,
+              ...(result.id ? { id: result.id } : {}),
+              ...(result.status ? { status: result.status } : {}),
+              ...(result.scope ? { scope: result.scope } : {}),
+            })),
+            ...(error ? { status: "fallback", error: "memory-store-unavailable" } : { status: "completed" }),
+          });
+        }
+        const packet = renderSemanticMemoryPacket(retrieved);
+        if (packet) {
+          downstream = {
+            ...downstream,
+            messages: [...downstream.messages, memoryPacketMessage(packet)],
+          };
+        }
+      }
+
       // A candidate must first pass native admission. The committed user/message
       // observer records it before the model can execute controller tools.
       if (!directMessage && previewInput?.message && !subagentSession && config.routing.mode !== "off") {
@@ -945,61 +1009,6 @@ export function installLifecycleRuntime(deps: LifecycleDependencies): void {
       }
       if (subagentSession) return downstream;
       if (step !== 1 && !responsibilityGap) return downstream;
-
-      if (step === 1 && claimSemanticMemoryTurn(agent, turn, step)) {
-        const settings = memorySettingsFor(agent, turn);
-        const message = previewInput?.message;
-        const query = extractRoutingText(downstream.messages, sessionEvents(agent?.session)).slice(0, config.routing.maxInputChars);
-        let retrieved: readonly SemanticMemorySummary[] = [];
-        let captured: readonly UnknownRecord[] = [];
-        let error;
-        if (settings.mode === "auto" && message) {
-          try {
-            retrieved = retrieveSemanticMemories({
-              storePath: config.memory.storePath,
-              query,
-              cwd: agent?.session?.header?.cwd,
-              limit: config.memory.maxRetrieved,
-            });
-            if (directMessage && claimSemanticMemoryTurn(agent, turn, step, `capture:${message.id}`)) {
-              captured = captureAutomaticMemories({
-                storePath: config.memory.storePath, mode: settings.mode, agent, message, turn,
-                cwd: agent?.session?.header?.cwd,
-              });
-            }
-          } catch (memoryError) {
-            error = memoryError instanceof Error ? memoryError.message : String(memoryError);
-            logger.warn(`Odai semantic memory processing failed closed for this turn: ${error}`);
-            retrieved = [];
-            captured = [];
-          }
-        }
-        const captureEvidence = captured.filter((result) => result.changed);
-        if (retrieved.length > 0 || captureEvidence.length > 0 || error) {
-          appendEvent(agent, "odai/memory-processed", {
-            turn,
-            step,
-            mode: settings.mode,
-            source: settings.source,
-            retrievedIds: retrieved.map((entry) => entry.id),
-            captures: captureEvidence.map((result) => ({
-              changed: true,
-              reasonCode: result.reasonCode,
-              ...(result.id ? { id: result.id } : {}),
-              ...(result.status ? { status: result.status } : {}),
-              ...(result.scope ? { scope: result.scope } : {}),
-            })),
-            ...(error ? { status: "fallback", error: "memory-store-unavailable" } : { status: "completed" }),
-          });
-        }
-        const packet = renderSemanticMemoryPacket(retrieved);
-        if (packet) {
-          downstream = {
-            ...downstream,
-            messages: [...downstream.messages, memoryPacketMessage(packet)],
-          };
-        }
-      }
 
       if (config.routing.mode === "off") return downstream;
       if (!responsibilityGap && hasSessionEvent(agent, "odai/named-input-checked", data => data.taskMessageId === (directMessage ?? previewInput?.message)?.id)) return downstream;

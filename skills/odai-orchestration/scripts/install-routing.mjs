@@ -18,6 +18,8 @@ process.on("uncaughtException", (error) => {
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const builder = path.join(scriptDir, "build-routing.mjs");
+const routingInstallVersion = 13;
+if (!Number.isSafeInteger(routingInstallVersion) || String(routingInstallVersion).includes("4")) throw new Error("Invalid routing installation version");
 const manifestName = "odai-routing.json";
 const requiredRoles = ["controller", "planner", "reviewer"];
 const configurableRoles = [...requiredRoles, "researcher", "frontend", "creative", "writer"];
@@ -96,7 +98,7 @@ function main() {
     if (settings) atomicWrite(path.join(configRoot, settings.file), Buffer.from(`${JSON.stringify(settings.value, null, 2)}\n`));
     removeObsolete(configRoot, previous, files);
     const manifest = {
-      version: 13,
+      version: routingInstallVersion,
       id: "odai-routing-installation",
       host: args.host,
       scope: args.scope,

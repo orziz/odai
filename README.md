@@ -7,11 +7,13 @@
   <img src="assets/odai-readme-badge.png" alt="Dai, the odai mascot" width="720">
 </p>
 
-`odai` is a governance-powered general task-execution framework for AI agents.
+`odai` gives AI assistants a shared way to work. You choose the outcome and tradeoffs. The assistant checks the facts, acts within your authorization and verifies the result. Everyday tasks need no memory service or additional model.
 
-It embeds governance into execution: align the real objective, facts, assumptions, authorization, risks, and acceptance; then choose the shortest sufficient path, combine the right capabilities, act, verify, and keep moving until the task is genuinely deliverable. It does not replace the model's judgment with a rigid workflow.
+Say “Lead with the conclusion from now on” and Odai applies that preference where it fits. Say “Continue” and it checks the available progress first. If several tasks still fit, it asks which one you mean.
 
-The short version: call `/odai`; governance stays nearly invisible on simple work, while ambiguity, complexity, risk, and domain needs automatically increase or reduce the depth of handling.
+Continuity across sessions depends on the host’s memory, task state and your permissions. When unfinished work risks losing context and the host cannot carry it forward, Odai leaves a short progress note in the conversation. See [preferences and experience](skills/odai/references/memory.md) and [task handoffs](skills/odai/references/planning.md).
+
+The experimental [local continuity layer](integrations/continuity/README.md) is off by default. Enable it once per working directory to share explicit preferences, unfinished work and lessons backed by check results across connected assistants on this machine. Support depends on host events and tool permissions. Upgrades leave your local data in place.
 
 ## Why Use It
 
@@ -29,9 +31,13 @@ It helps an agent:
 
 ## The Dao of odai
 
-**The user defines the task; evidence determines the route; methods adapt to circumstances; verification determines completion; boundaries determine where to stop—get the task done, without acting presumptuously.**
+**善战者无赫赫之功。**
 
-This is not a collage of philosophical schools. It is one decision rule:
+*The most skillful victories often pass unnoticed.*
+
+Describe the outcome you want. Within your authorization, Odai checks facts, organizes the work and picks up where it left off. When a choice genuinely needs you, it explains the alternatives and their consequences.
+
+**The user defines the task; evidence determines the route; methods adapt to circumstances; verification determines completion; boundaries determine where to stop—get the task done, without acting presumptuously.**
 
 - **Get the task done**: advance the user's task to a verified, deliverable result, while surfacing counterexamples, risks, and a better route when they would change the outcome.
 - **Do not act presumptuously**: do not bend facts, user decisions, or hard boundaries; do not conclude without evidence, exceed authorization, invent work, or treat a discovery as permission to implement it.
@@ -96,7 +102,7 @@ dsh plugin --profile web add odai-dsh-plugin
 npx odai-dsh-agent install
 ```
 
-Published `0.3.10` and the `0.3.11` source candidate support DSH `>=0.3.0-rc.1`. Use Node.js `^24.22.3 || >=26.13.1` for this RC. Tested versions are recorded separately. The published `0.3.9` pair targets older DSH releases. Odai owns its preset and preserves its capabilities without copying Standard or automatically adding its new tools. Control Center uses the Web transport while headless governance remains independent of it.
+Published `0.3.11` and the `0.5.1` source candidate support DSH `>=0.3.0-rc.1`. Use Node.js `^24.22.3 || >=26.13.1` for this RC. Tested versions are recorded separately. The published `0.3.9` pair targets older DSH releases. Odai owns its preset and preserves its capabilities without copying Standard or automatically adding its new tools. Control Center uses the Web transport while headless governance remains independent of it.
 
 Normal lifecycle and runtime paths do not inspect or rewrite old session logs. DSH refuses historical v0 logs containing unknown Odai events even when marked ignorable; the old flag-only `legacy-session-repair` entry is retired and does not modify files. New SDK support does not claim those historical sessions have been migrated.
 
@@ -195,7 +201,7 @@ The internal structure is organized by responsibility, not by mandatory stages:
 | `craft.md` | Implementation and troubleshooting, design, UI and real-time interaction, writing, and review for an agreed result |
 | `planning.md` | Executable engineering plans, requirement coverage, work-package dependencies, durable handoffs, and recovery order |
 | `verification.md` | Acceptance, evidence strength, and completion |
-| `memory.md` | Long-term information, the project overlay, and codifying project rules or skills; planning owns resumable task state |
+| `memory.md` | Portable preferences, experience review, long-term information and project rules. Planning owns handoffs |
 | `leverage.md` | Tool, resource, and skill selection; external capability discovery, net-benefit decisions, installation, creation, and composition |
 
 Domain depth is inferred from the task instead of selected as a package. Game, UI, documentation, and software work use the built-in craft baseline, then borrow project material, host tools, or professional skills only for a named gap. An optional host responsibility such as `frontend` is a model-routing adapter for a verified production gap inside the current task, not a selectable domain package or a precedent for enumerating database, security, or other domain roles. Without an external skill or responsibility mapping, odai still completes what the current model can do reliably.
@@ -283,7 +289,7 @@ Then open **Codex Settings → Pets**, refresh the list, and select `dai` or `od
 
 ## Optional Hook Guardrails
 
-The skill supplies judgment; hooks only turn already-explicit project boundaries into mechanical guardrails. They are not installed or enabled by default and do not change odai's main flow. Once a project defines `.odai/hooks.json`, they can protect explicit read-only paths for supported structured write tools, including Claude Code's `NotebookEdit`, and run explicitly declared acceptance commands that match the current change. With no policy file, they are silent no-ops.
+The default guard hooks turn already-explicit project boundaries into mechanical guardrails. They are not installed or enabled by default and do not change odai's main flow. Once a project defines `.odai/hooks.json`, they can protect explicit read-only paths for supported structured write tools, including Claude Code's `NotebookEdit`, and run explicitly declared acceptance commands that match the current change. With no policy file, they are silent no-ops.
 
 Project guardrails are independent of the optional `--named-dispatch` and `--lead-mode` routing hooks. Each manages its own configuration; neither substitutes for the other.
 
@@ -308,7 +314,7 @@ Grok Build currently exposes `PreToolUse` as the blocking boundary, so its adapt
 
 ## Evaluation
 
-The current source candidate is DSH `0.3.11` / governance `0.7.3` (runtime contract `9`) / orchestration `0.2.5`. The latest published Odai DSH pair is `0.3.10` with governance `0.7.2` and orchestration `0.2.5`. Release `0.3.9` supports persisted automatic compaction pressure controls on DSH `>=0.2.2-rc.1 <0.3.0-0`. `0.2.39` fixed the DSH `0.1.7` v4 session message source, and `0.2.50` added DSH `0.2.0-rc.1` goal/todo adaptation. Release `0.2.37` (governance `0.7.0`) is the published release for DSH `0.1.5-rc.2`. Current evidence and limits are recorded in [evaluation results](docs/evaluation-results.md) and [runtime verification](docs/routing-results.md). Historical model scores do not establish the quality of a later source snapshot.
+The current source candidate is DSH `0.5.1` / governance `0.8.0` (runtime contract `9`) / orchestration `0.2.5`. The latest published Odai DSH pair is `0.3.11` with governance `0.7.3` and orchestration `0.2.5`. Release `0.3.9` supports persisted automatic compaction pressure controls on DSH `>=0.2.2-rc.1 <0.3.0-0`. `0.2.39` fixed the DSH `0.1.7` v4 session message source, and `0.2.50` added DSH `0.2.0-rc.1` goal/todo adaptation. Release `0.2.37` (governance `0.7.0`) is the published release for DSH `0.1.5-rc.2`. Current evidence and limits are recorded in [evaluation results](docs/evaluation-results.md) and [runtime verification](docs/routing-results.md). Historical model scores do not establish the quality of a later source snapshot.
 
 See [`docs/evaluation-results.md`](docs/evaluation-results.md) for current scores, retry status, and limitations, [`docs/routing-results.md`](docs/routing-results.md) for actual collaboration evidence, and [`docs/evaluation.md`](docs/evaluation.md) for the protocol. These limited observations do not establish full-suite acceptance, stable quality gains, or cost savings.
 

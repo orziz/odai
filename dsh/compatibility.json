@@ -285,7 +285,7 @@
       "sourceDshVersion": "0.2.2-rc.1"
     },
     {
-      "packageVersions": ["0.3.10", "0.3.11"],
+      "packageVersions": ["0.3.10", "0.3.11", "0.5.1"],
       "surfaces": ["plugin", "agent"],
       "dshRange": ">=0.3.0-rc.1",
       "dshVersions": ["0.3.0-rc.1"],

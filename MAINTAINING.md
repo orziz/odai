@@ -4,7 +4,7 @@
 
 ## 当前状态
 
-- 当前待发布版本为 DSH 双包 `0.3.11`，最新已发布双包为 `0.3.10`。当前治理为 `0.7.3`（runtime contract `9` 不变），编排为 `0.2.5`。双包 peer 与 Agent 安装准入为 DSH `>=0.3.0-rc.1`，发布矩阵验证 `0.3.0-rc.1`。历史发布与兼容事实见 CHANGELOG 与兼容表。已发布包版本不得复用。
+- 当前待发布版本为 DSH 双包 `0.5.1`，最新已发布双包为 `0.3.11`。当前治理为 `0.8.0`（runtime contract `9` 不变），编排为 `0.2.5`。双包 peer 与 Agent 安装准入为 DSH `>=0.3.0-rc.1`，发布矩阵验证 `0.3.0-rc.1`。历史发布与兼容事实见 CHANGELOG 与兼容表。已发布包版本不得复用。
 - 当前定向评估及限制统一在 [`docs/evaluation-results.md`](docs/evaluation-results.md)，实际职责调用和宿主保护边界统一在 [`docs/routing-results.md`](docs/routing-results.md)。不复制旧版本分数作为当前结论，也不把有限样本当作全量验收。
 - 结果文档保持当前状态，用户要求重试时以最新完整结果更新对应项，简要说明重试；淘汰的试跑、重复快照与已结束执行计划及时清理。已发布版本事实保留在 CHANGELOG 与兼容表，旧实现和旧文档由 Git 历史承担。
 - 仓库的 skill / 评测冻结标签与 `cli/package.json` 的 npm 版本彼此独立。
@@ -39,6 +39,7 @@ skills/renwei/                    独立的去 AI 味表现工艺技能
   references/                    文案（copy.md）与图像、视频（visual.md）工艺
   scripts/                        无模型的图像测量、去噪、对比图与元数据工具（clean-image.mjs、png.mjs、metadata.mjs，只用 Node 内置模块）
   agents/openai.yaml              宿主 UI 元数据
+integrations/continuity/         同机共享层、事件协议及管理入口。构建时校验 JS，stage-continuity.mjs 将模块、桥接脚本和 versions.json 一起复制到 DSH runtime
 integrations/hooks/              可选 Hooks 运行时、生成器和策略示例
 docs/rule-ledger.md               有来源的操作规则、唯一 owner、细则位置与核对版本
 docs/evaluation.md                稳定评测契约
@@ -65,10 +66,10 @@ odai 之道是：**事由人定，路由实证；法随势变，成由验定；�
 |---|---|
 | 总纲，按事、实、法、成、界组织的入口规则，交付与按缺口取用 | `skills/odai/SKILL.md` |
 | 事的所有权、事实校准、授权、参考只读、冲突与高影响动作 | `references/dao.md` |
-| 正式计划、可执行合同与跨轮续作 | `references/planning.md` |
+| 正式计划、可执行合同、跨轮续作与换模型交接 | `references/planning.md` |
 | 已决定结果的实施与排障、设计、UI / 实时交互、文档与审查 | `references/craft.md` |
 | 验收、证据强度与完成判断 | `references/verification.md` |
-| 长期信息、项目叠加层与项目规则和技能的固化 | `references/memory.md` |
+| 可携带偏好、经验适用与退役、长期信息、项目叠加层与项目规则和技能的固化 | `references/memory.md` |
 | 工具、资料与技能选择 | `skills/odai/references/leverage.md` |
 | 职责选择、调度和交接 | `skills/odai-orchestration/references/orchestration.md` |
 | 通用宿主路由的安装、更新与卸载 | `skills/odai-orchestration/references/install.md` |
@@ -121,6 +122,7 @@ DSH source 使用根目录 `npm run check:dsh`：构建时严格检查生产 Typ
 
 ```bash
 node scripts/test-odai-hooks.mjs
+node --test scripts/continuity.test.mjs
 ```
 
 改可选能力路由配置或生成器时补充：
