@@ -72,6 +72,8 @@ npx skills add https://github.com/orziz/odai --skill odai-orchestration
 
 `odai-orchestration` 单向依赖 `odai`，提供职责预设和宿主路由适配器；安装技能不会自动修改宿主配置。候选 DSH 包内置两者，未启用编排时治理仍独立工作。需要阿岱 / 欧黛双搭档陪伴交互风格、结构化汇报或去 AI 味表现工艺时，可分别按需安装独立技能 `odai-companion`、`ribao`、`renwei`。使用尚未发布的本地源码时，将仓库 URL 换为本地仓库路径。
 
+长期项目可选用[工作区编排模块](integrations/orchestration/README.md)。宿主提供任务依赖图和实际执行、验收回调，可安排并行开发与独立审查。直做、子代理和指定渠道均可独立使用。需要跨宿主交接或持久化任务时再接入 CrossAgents。
+
 然后用 `/odai` 交任务。支持 slash command 的客户端里，常规就是这种写法：
 
 ```text
