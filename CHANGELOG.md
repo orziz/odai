@@ -2,7 +2,14 @@
 
 本文只记当前发布线与历史已发布版本的对外能力、架构、迁移和评测口径；registry 时间戳与 `gitHead` 只在事实产生后记录。试跑、复跑、中间分和临时输出不进入本日志；原始证据由临时运行目录与 Git 历史承担。
 
-## Unreleased — DSH 0.5.1 / canonical 0.8.0
+## Unreleased — DSH 0.5.2 / canonical 0.8.0
+
+- 编排升至 `0.2.6`（治理 `0.8.0` 与 runtime contract `9` 保持）：`skills/odai-orchestration/references/orchestration.md` 补充长期项目的可选调度口径，明确区分当前上下文、原生子代理、精确渠道路由与跨宿主共享任务板边界，要求在真实工作区核验变更、构建/测试与独立审查者身份。
+- 仓库新增独立可选模块[工作区编排](integrations/orchestration/README.md)（`dispatch.mjs` / `waves.mjs` / `schedule.mjs` / `flow.mjs`），支持无外部依赖的本地 DAG 编排、独立审查、有限重试与 `worktree` 写域隔离，并可按需挂接 `CrossAgents` 任务板；DSH 双包随 `0.5.2` 同步内置最新 `odai-orchestration` `0.2.6` 技能包。
+
+## 2026-12-14 — DSH 0.5.1 / canonical 0.8.0
+
+- npm registry 确认双包于 2026-12-14 发布：Plugin `06:46:23.439Z`，Agent `06:52:43.551Z`。
 
 - 增加默认关闭的实验性[同机共享层](integrations/continuity/README.md)。按工作目录开启后，接入端可共享有限的明确偏好、未完任务摘要和有检查回执的经验。提供通用事件接口、DSH 内置接入与 Codex、Claude Code 可选 Hooks。本地数据独立于安装目录，不迁移旧数据。跨会话写入校验任务版本，管理命令与提案分开。可选插件通过 MCP 提交提案，仅凭明确的前台成功退出码采纳检查回执。
 - 重写五问入口，保留已有授权、验收和安全要求。恢复主动提示风险、后续影响与更优路径，删除 R07、R34 细则中的个案，保留判断条件。R14 改为查阅项目资料时合并检查，避免无关任务或已有完整上下文时重复调用。

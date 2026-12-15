@@ -1,6 +1,6 @@
 # Odai DSH 路由验证
 
-最新已发布双包为 `0.3.11`（治理 `0.7.3`）。源码候选 `0.5.1` 要求 DSH `>=0.3.0-rc.1`，治理为 `0.8.0`（runtime contract `9` 不变），编排为 `0.2.5`。使用与配置合同以 [`dsh/README.md`](../dsh/README.md) 为准，模型评分见 [`evaluation-results.md`](evaluation-results.md)。下方旧宿主结果属于对应发布线。
+最新已发布双包为 `0.5.1`（治理 `0.8.0`，编排 `0.2.5`）。源码候选 `0.5.2` 要求 DSH `>=0.3.0-rc.1`，治理为 `0.8.0`（runtime contract `9` 不变），编排为 `0.2.6`。使用与配置合同以 [`dsh/README.md`](../dsh/README.md) 为准，模型评分见 [`evaluation-results.md`](evaluation-results.md)。下方旧宿主结果属于对应发布线。
 
 ## DSH 0.3.0-rc.1 兼容验证（双包 0.3.10 发布前）
 
