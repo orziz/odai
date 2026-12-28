@@ -64,15 +64,15 @@ odai 不是用户的回声，也不是规则的复读机。它以人的目的为
 npx skills add https://github.com/orziz/odai --skill odai
 ```
 
-当前源码候选把可选编排拆成了同级、可独立安装的技能：
+如需编排，可在治理技能旁安装同级技能。
 
 ```bash
 npx skills add https://github.com/orziz/odai --skill odai-orchestration
 ```
 
-`odai-orchestration` 单向依赖 `odai`，提供职责预设和宿主路由适配器；安装技能不会自动修改宿主配置。候选 DSH 包内置两者，未启用编排时治理仍独立工作。需要阿岱 / 欧黛双搭档陪伴交互风格、结构化汇报或去 AI 味表现工艺时，可分别按需安装独立技能 `odai-companion`、`ribao`、`renwei`。使用尚未发布的本地源码时，将仓库 URL 换为本地仓库路径。
+`odai-orchestration` 单向依赖 `odai`，提供职责预设和宿主路由适配器；安装技能不会自动修改宿主配置。两个 DSH 包都内置这两项技能，未启用编排时治理仍独立工作。需要阿岱 / 欧黛双搭档陪伴交互风格、结构化汇报或去 AI 味表现工艺时，可分别按需安装独立技能 `odai-companion`、`ribao`、`renwei`。使用尚未发布的本地源码时，将仓库 URL 换为本地仓库路径。
 
-长期项目可选用[工作区编排模块](integrations/orchestration/README.md)。宿主提供任务依赖图和实际执行、验收回调，可安排并行开发与独立审查。直做、子代理和指定渠道均可独立使用。需要跨宿主交接或持久化任务时再接入 CrossAgents。
+长期项目可选用[工作区编排模块](integrations/orchestration/README.md)。宿主提供任务依赖图和实际执行、验收回调，可安排并行开发与独立审查。直做、子代理和指定渠道均可独立使用。可从 `odai-dsh-plugin/orchestration` 或 `odai-dsh-agent/orchestration` 导入。需要跨宿主交接或持久化任务时再接入 CrossAgents。
 
 然后用 `/odai` 交任务。支持 slash command 的客户端里，常规就是这种写法：
 
@@ -102,7 +102,7 @@ dsh plugin --profile web add odai-dsh-plugin
 npx odai-dsh-agent install
 ```
 
-已发布的 `0.5.1` 与源码候选 `0.5.2` 均支持 DSH `>=0.3.0-rc.1`，该 RC 要求 Node.js `^24.22.3 || >=26.13.1`。实测版本另行记录。已发布的 `0.3.9` 双包仍面向旧版 DSH。Odai 自行维护 preset，保留现有能力，不要求照搬 Standard，也不自动添加其新增工具。Control Center 使用 Web 传输，非 Web 环境的治理仍独立可用。
+两个 `0.5.3` 包均支持 DSH `>=0.3.0-rc.1`，该 RC 要求 Node.js `^24.22.3 || >=26.13.1`。实测版本另行记录。已发布的 `0.3.9` 双包仍面向旧版 DSH。Odai 自行维护 preset，保留现有能力，不要求照搬 Standard，也不自动添加其新增工具。Control Center 使用 Web 传输，非 Web 环境的治理仍独立可用。
 
 正常安装、更新、卸载与 runtime 不检查或改写旧会话。DSH 会拒绝包含未知 Odai 事件的历史 v0 日志，即使事件带有 `ignorable` 标记；旧版仅补标记的 `legacy-session-repair` 入口已退役，不修改文件。新版支持不代表这些历史会话已经完成迁移。
 
@@ -314,7 +314,7 @@ Grok Build 当前只有 `PreToolUse` 是可阻断边界，因此适配器不会�
 
 ## 评测
 
-当前源码候选为 DSH `0.5.2` / 治理 `0.8.0`（runtime contract `9`）/ 编排 `0.2.6`。最新已发布双包为 `0.5.1`（治理 `0.8.0`，编排 `0.2.5`）。`0.3.9` 面向 DSH `>=0.2.2-rc.1 <0.3.0-0`，含持久化自动压缩压力模式。`0.2.39` 修复 DSH `0.1.7` v4 会话消息来源，`0.2.50` 增加 DSH `0.2.0-rc.1` 的 goal / todo 适配。面向 DSH `0.1.5-rc.2` 的已发布版本为 `0.2.37`（治理 `0.7.0`）。当前证据与限制见[模型评测](docs/evaluation-results.md)及[运行时验证](docs/routing-results.md)，历史模型分数不作为后续源码的质量证明。
+Odai DSH `0.5.3` 内置治理 `0.8.0`（runtime contract `9`）和编排 `0.2.7`。`0.3.9` 面向 DSH `>=0.2.2-rc.1 <0.3.0-0`，含持久化自动压缩压力模式。`0.2.39` 修复 DSH `0.1.7` v4 会话消息来源，`0.2.50` 增加 DSH `0.2.0-rc.1` 的 goal / todo 适配。面向 DSH `0.1.5-rc.2` 的已发布版本为 `0.2.37`（治理 `0.7.0`）。当前证据与限制见[模型评测](docs/evaluation-results.md)及[运行时验证](docs/routing-results.md)，历史模型分数不作为后续源码的质量证明。
 
 当前分数、重试状态和限制见 [`docs/evaluation-results.md`](docs/evaluation-results.md)，真实协作证据见 [`docs/routing-results.md`](docs/routing-results.md)，运行契约见 [`docs/evaluation.md`](docs/evaluation.md)。这些有限样本不证明全量验收、稳定提质或节省费用。
 

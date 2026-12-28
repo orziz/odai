@@ -31,13 +31,14 @@ const passed=value=>value===true || value?.ok===true
 
 // A host can explicitly authorize another attempt after a known, repeatable failure.
 // Exceptions, unknown outcomes, failed reviews and pinned routes never trigger switching.
-export async function runTask(task,host){
+export async function runTask(task,host,{boardTask}={}){
   const contributors=new Set()
   let executor=task.executor, failure
   for(let attempt=0;;attempt++){
     host.signal?.throwIfAborted()
     if(executor)contributors.add(executor)
-    const evidence=await host.execute(task,{executor,attempt,failure,signal:host.signal})
+    const evidence=await host.execute(task,{executor,attempt,failure,signal:host.signal,
+      ...(boardTask===undefined?{}:{boardTask})})
     if(evidence==null || (executor && evidence.author!==executor))throw Error('Unconfirmed execution: '+task.id)
     confirmRoute(task.route,evidence)
     if(evidence.author)contributors.add(evidence.author)

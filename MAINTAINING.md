@@ -4,7 +4,7 @@
 
 ## 当前状态
 
-- 当前待发布版本为 DSH 双包 `0.5.2`，最新已发布双包为 `0.5.1`。当前治理为 `0.8.0`（runtime contract `9` 不变），编排为 `0.2.6`。双包 peer 与 Agent 安装准入为 DSH `>=0.3.0-rc.1`，发布矩阵验证 `0.3.0-rc.1`。历史发布与兼容事实见 CHANGELOG 与兼容表。已发布包版本不得复用。
+- 当前源码对应 DSH 双包 `0.5.3`。当前治理为 `0.8.0`（runtime contract `9` 不变），编排为 `0.2.7`。双包 peer 与 Agent 安装准入为 DSH `>=0.3.0-rc.1`，发布矩阵验证 `0.3.0-rc.1`。历史发布与兼容事实见 CHANGELOG 与兼容表。已发布包版本不得复用。
 - 当前定向评估及限制统一在 [`docs/evaluation-results.md`](docs/evaluation-results.md)，实际职责调用和宿主保护边界统一在 [`docs/routing-results.md`](docs/routing-results.md)。不复制旧版本分数作为当前结论，也不把有限样本当作全量验收。
 - 结果文档保持当前状态，用户要求重试时以最新完整结果更新对应项，简要说明重试；淘汰的试跑、重复快照与已结束执行计划及时清理。已发布版本事实保留在 CHANGELOG 与兼容表，旧实现和旧文档由 Git 历史承担。
 - 仓库的 skill / 评测冻结标签与 `cli/package.json` 的 npm 版本彼此独立。
@@ -39,7 +39,8 @@ skills/renwei/                    独立的去 AI 味表现工艺技能
   references/                    文案（copy.md）与图像、视频（visual.md）工艺
   scripts/                        无模型的图像测量、去噪、对比图与元数据工具（clean-image.mjs、png.mjs、metadata.mjs，只用 Node 内置模块）
   agents/openai.yaml              宿主 UI 元数据
-integrations/continuity/         同机共享层、事件协议及管理入口。构建时校验 JS，stage-continuity.mjs 将模块、桥接脚本和 versions.json 一起复制到 DSH runtime
+integrations/orchestration/      工作区编排的唯一实现，构建时复制到两个 DSH 包的可选 /orchestration 入口
+integrations/continuity/         同机共享层、事件协议及管理入口。构建时校验 JS，stage-integrations.mjs 将模块、桥接脚本和 versions.json 一起复制到 DSH runtime
 integrations/hooks/              可选 Hooks 运行时、生成器和策略示例
 docs/rule-ledger.md               有来源的操作规则、唯一 owner、细则位置与核对版本
 docs/evaluation.md                稳定评测契约
@@ -170,6 +171,8 @@ Codex 路由 telemetry 必须区分宿主契约、任务是否命中触发条件
 原始 transcript、diff、status、manifest 和单次 report 放在仓库外。历史结果保留原身份，不迁移为新版本质量或成本承诺；未知如实记录，不自动转成发布阻塞或重跑待办。只有对外宣称模型效果、成本或稳定性改善时，才需要支持该具体声明的可比证据。
 
 版本调整前先核对两包 metadata、当前 Unreleased 和 registry 的实际发布记录；曾发布的标识不复用。`node scripts/verify-dsh-package-versions.mjs` 同时检查双包、peer、release matrix、Unreleased 与 canonical 版本归属、兼容表首行和倒序，但这只是本地一致性检查。以当前候选为例，发布事实另用 `npm view odai-dsh-plugin time --json` 与 `npm view odai-dsh-agent time --json` 核实；registry 查询失败不能当作未发布。实际发布入口继续按同一 tarball 摘要校验既有版本和发布后回执。
+
+工作区编排改动运行 `node --test scripts/project-dispatch.test.mjs scripts/project-flow.test.mjs`。可选任务板的真实集成测试见[工作区编排](integrations/orchestration/README.md)。
 
 发布 / 打包相关修改还必须运行：
 

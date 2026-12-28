@@ -14,7 +14,8 @@ export function exact(r) {
 function packet(w,route) {
   return {key:w.key, goal:w.goal, milestone:w.milestone, acceptance:w.acceptance,
     writes:[...(w.writes ?? [])].sort(), depends:w.depends ?? [], replay:w.replay ?? false,
-    ...(w.worktree===undefined ? {} : {worktree:w.worktree}), ...(route ? {route} : {})}
+    ...(w.worktree===undefined ? {} : {worktree:w.worktree}),
+    ...(w.dest===undefined ? {} : {dest:w.dest}), ...(route ? {route} : {})}
 }
 
 export function overlap(a,b){
@@ -36,9 +37,10 @@ export function validWrites(paths){
 export function decide(w, policy = {}, board = {sessions:[],tasks:[]}) {
   if (!text(w?.goal)) throw Error('Missing goal')
   const flags = ['parallel','independent','handoff','otherEnvironment','coupled','replay','worktree']
-  const allowed = [...flags,'key','goal','milestone','acceptance','depends','writes','route','capability','evidence']
+  const allowed = [...flags,'key','goal','milestone','acceptance','depends','writes','route','capability','evidence','dest']
   if (Object.keys(w).some(k=>!allowed.includes(k)) ||
       flags.some(k=>k in w && typeof w[k] !== 'boolean') ||
+      ('dest' in w && (!text(w.dest) || w.route || w.capability)) ||
       ('route' in w && !exact(w.route)) || ('capability' in w && !text(w.capability)) ||
       (w.route && w.capability && w.route.capability !== w.capability))
     throw Error('Invalid work requirements')
@@ -59,7 +61,7 @@ export function decide(w, policy = {}, board = {sessions:[],tasks:[]}) {
     ? previous : matches.find(reachable) ?? matches[0])
   if ((w.route || w.capability) && !routes.some(r=>same(r,route))) return blocked('route-unconfigured')
   if (policy.enabled !== true) {
-    return route || w.worktree || w.handoff || w.otherEnvironment || w.independent || w.depends?.length
+    return route || w.dest || w.worktree || w.handoff || w.otherEnvironment || w.independent || w.depends?.length
       ? blocked('orchestration-disabled') : {mode:'direct',reason:'default'}
   }
   if (![w.key,w.milestone,w.acceptance].every(text) ||
@@ -78,15 +80,15 @@ export function decide(w, policy = {}, board = {sessions:[],tasks:[]}) {
   if (conflict) return blocked('write-conflict')
   if (job.depends.some(id=>!board.tasks.some(t=>t.id===id && t.state==='done'))) return blocked('dependency')
   if (policy.budgetAvailable === false) return blocked('budget')
-  if ((w.handoff || w.independent || w.parallel || w.otherEnvironment) && !text(w.evidence))
+  if ((w.dest || w.handoff || w.independent || w.parallel || w.otherEnvironment) && !text(w.evidence))
     return blocked('missing-evidence')
   const local = !route || policy.local?.some(r=>same(r,route))
-  const remote = w.handoff || w.otherEnvironment
+  const remote = w.handoff || w.otherEnvironment || !!w.dest
   if (w.coupled && (remote || !local || w.independent)) return blocked('split-scope-first')
   const child = !w.coupled && (w.independent || w.parallel) && !remote &&
     policy.child === true && (!route || policy.childRoutes?.some(r=>same(r,route)))
   if (child) return {mode:'child',reason:w.independent?'independent':'parallel',job}
-  const peers = available.filter(s=>!route || s.offers.some(o=>same(o,route)))
+  const peers = available.filter(s=>(!w.dest || s.id===w.dest) && (!route || s.offers.some(o=>same(o,route))))
   if (remote || !local || w.independent || (w.parallel && !w.coupled && peers.length && policy.crossAgents === true)) {
     if (policy.crossAgents !== true) return blocked('cross-host-disabled')
     return {mode:'crossagents',reason:peers.length?'available':'queue',available:peers.length,job}
@@ -101,6 +103,8 @@ export async function dispatch(work, policy, host = {}) {
   if (policy?.enabled !== true) return choice
   if (choice.mode==='crossagents') {
     if (!host.call) return blocked('board-unavailable')
+    if (choice.job.dest && !board.sessions.some(s=>s.id===choice.job.dest && s.id!==board.me))
+      return blocked('recipient-unavailable')
     return {...choice, task:await host.call('post',choice.job)}
   }
   if (!['child','tool','direct'].includes(choice.mode) || !host[choice.mode]) return choice
@@ -117,7 +121,7 @@ export async function dispatch(work, policy, host = {}) {
     try { await host.call('renew',lease) } catch (error) { renewalError = error }
   }, 240000)
   try {
-    const result = await execute(host,choice)
+    const result = await execute(host,choice,{boardTask:task})
     if (renewalError) throw renewalError
     if (result == null) throw Error('Missing execution result')
     await host.call('submit',{...lease,result:typeof result==='string'?result:JSON.stringify(result)})
@@ -130,9 +134,9 @@ export async function dispatch(work, policy, host = {}) {
   } finally { clearInterval(timer) }
 }
 
-async function execute(host,choice) {
+async function execute(host,choice,context) {
   const job = choice.job
-  const result = await host[choice.mode](structuredClone(job))
+  const result = await host[choice.mode](structuredClone(job),context)
   confirmRoute(job.route,result)
   return result
 }
@@ -161,12 +165,28 @@ if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
 // Record a host execution under a board lease. Only a checked result may be released.
 export function boardStage({key,call}) {
   if(!text(key) || typeof call!=='function') throw Error('Missing board key or call')
-  return async ({id,goal,depends,writes,acceptance,worktree},execute)=>{
+  return async ({id,goal,depends,writes,acceptance,worktree,route,dest},execute)=>{
+    if(dest!==undefined)throw Error('Use dispatch for directed handoffs')
     const job={key:key+'/'+id,goal,milestone:key,depends,writes,acceptance,
+      ...(route ? {route} : {}),
       ...(worktree===undefined?{}:{worktree})}
-    const r=await dispatch(job,{enabled:true,crossAgents:true,reserveLocal:true},{call,direct:execute})
+    // Only the host's pre-bound executor runs here. The route constrains the
+    // reservation and its receipt; it never selects an external provider.
+    const routes=route?[route]:[]
+    const run=async (_,context)=>{
+      const result=await execute(context)
+      if(!result?.verdict || !result.evidence || (!route && !worktree))return result
+      // Keep the review intact, exposing only the proof fields CA validates.
+      const proof={...result}
+      for(const field of ['commit','headCommit','branch','route','receipt','artifact']){
+        if(Object.hasOwn(result.evidence,field))proof[field]=result.evidence[field]
+      }
+      return proof
+    }
+    const r=await dispatch(job,{enabled:true,crossAgents:true,reserveLocal:true,routes,local:routes},
+      {call,direct:run,tool:run})
     if(r.mode==='track' && r.state==='done') return r.task
-    if(r.mode!=='direct'||r.state!=='submitted')
+    if(!['direct','tool'].includes(r.mode)||r.state!=='submitted')
       throw Error('Cannot execute '+id+': '+(r.reason||r.state||r.mode))
     await call('verify',{task:r.task})
     return r.task

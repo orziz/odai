@@ -2,7 +2,14 @@
 
 本文只记当前发布线与历史已发布版本的对外能力、架构、迁移和评测口径；registry 时间戳与 `gitHead` 只在事实产生后记录。试跑、复跑、中间分和临时输出不进入本日志；原始证据由临时运行目录与 Git 历史承担。
 
-## Unreleased — DSH 0.5.2 / canonical 0.8.0
+## Unreleased — DSH 0.5.3 / canonical 0.8.0
+
+- 编排技能升至 `0.2.7`。两个 npm 包通过可选的 `/orchestration` 入口提供工作区调度，支持独立运行或连接 CrossAgents `0.2.0`。治理 `0.8.0` 与 runtime contract `9` 保持不变。
+- 定向交接按会话 ID 区分任务范围。为执行回调提供任务板编号，独立审查后保留完整提交标识、精确路由和凭据，避免工作树回交被拒或错误复用其他渠道的结果。
+
+## 2026-12-15 — DSH 0.5.2 / canonical 0.8.0
+
+- npm registry 确认双包于 2026-12-15 发布，Plugin `10:12:17.872Z`，Agent `10:14:34.975Z`。
 
 - 编排升至 `0.2.6`（治理 `0.8.0` 与 runtime contract `9` 保持）：`skills/odai-orchestration/references/orchestration.md` 补充长期项目的可选调度口径，明确区分当前上下文、原生子代理、精确渠道路由与跨宿主共享任务板边界，要求在真实工作区核验变更、构建/测试与独立审查者身份。
 - 仓库新增独立可选模块[工作区编排](integrations/orchestration/README.md)（`dispatch.mjs` / `waves.mjs` / `schedule.mjs` / `flow.mjs`），支持无外部依赖的本地 DAG 编排、独立审查、有限重试与 `worktree` 写域隔离，并可按需挂接 `CrossAgents` 任务板；DSH 双包随 `0.5.2` 同步内置最新 `odai-orchestration` `0.2.6` 技能包。

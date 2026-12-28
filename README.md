@@ -66,13 +66,15 @@ Install standalone governance:
 npx skills add https://github.com/orziz/odai --skill odai
 ```
 
-The source candidate separates optional orchestration into an installable sibling skill:
+Install the optional orchestration skill alongside governance.
 
 ```bash
 npx skills add https://github.com/orziz/odai --skill odai-orchestration
 ```
 
-`odai-orchestration` depends on `odai` and adds responsibility presets and host routing adapters. Installing the skill does not change host settings. The candidate DSH packages bundle both; governance works without enabling orchestration. Optional sibling skills (`odai-companion` for Dai/Odai collaborative companionship, `ribao` for structured status reporting, and `renwei` for natural non-AI-sounding copy and visuals) can be installed separately when desired. For an unpublished local checkout, replace the repository URL with its local path.
+`odai-orchestration` depends on `odai` and adds responsibility presets and host routing adapters. Installing the skill does not change host settings. The DSH packages bundle both. Governance works without enabling orchestration. Optional sibling skills (`odai-companion` for Dai/Odai collaborative companionship, `ribao` for structured status reporting, and `renwei` for natural non-AI-sounding copy and visuals) can be installed separately when desired. For an unpublished local checkout, replace the repository URL with its local path.
+
+For long-running projects, the [workspace orchestration module](integrations/orchestration/README.md) runs a host-provided task graph with bounded parallelism and optional independent review. Import it from `odai-dsh-plugin/orchestration` or `odai-dsh-agent/orchestration`. Connect CrossAgents only when you need a shared board.
 
 Then invoke it with `/odai`. That is the normal form in clients that expose skills as slash commands:
 
@@ -102,7 +104,7 @@ dsh plugin --profile web add odai-dsh-plugin
 npx odai-dsh-agent install
 ```
 
-Published `0.5.1` and the `0.5.2` source candidate support DSH `>=0.3.0-rc.1`. Use Node.js `^24.22.3 || >=26.13.1` for this RC. Tested versions are recorded separately. The published `0.3.9` pair targets older DSH releases. Odai owns its preset and preserves its capabilities without copying Standard or automatically adding its new tools. Control Center uses the Web transport while headless governance remains independent of it.
+Both `0.5.3` packages support DSH `>=0.3.0-rc.1`. Use Node.js `^24.22.3 || >=26.13.1` for this RC. Tested versions are recorded separately. The published `0.3.9` pair targets older DSH releases. Odai owns its preset and preserves its capabilities without copying Standard or automatically adding its new tools. Control Center uses the Web transport while headless governance remains independent of it.
 
 Normal lifecycle and runtime paths do not inspect or rewrite old session logs. DSH refuses historical v0 logs containing unknown Odai events even when marked ignorable; the old flag-only `legacy-session-repair` entry is retired and does not modify files. New SDK support does not claim those historical sessions have been migrated.
 
@@ -314,7 +316,7 @@ Grok Build currently exposes `PreToolUse` as the blocking boundary, so its adapt
 
 ## Evaluation
 
-The current source candidate is DSH `0.5.2` / governance `0.8.0` (runtime contract `9`) / orchestration `0.2.6`. The latest published Odai DSH pair is `0.5.1` with governance `0.8.0` and orchestration `0.2.5`. Release `0.3.9` supports persisted automatic compaction pressure controls on DSH `>=0.2.2-rc.1 <0.3.0-0`. `0.2.39` fixed the DSH `0.1.7` v4 session message source, and `0.2.50` added DSH `0.2.0-rc.1` goal/todo adaptation. Release `0.2.37` (governance `0.7.0`) is the published release for DSH `0.1.5-rc.2`. Current evidence and limits are recorded in [evaluation results](docs/evaluation-results.md) and [runtime verification](docs/routing-results.md). Historical model scores do not establish the quality of a later source snapshot.
+Odai DSH `0.5.3` bundles governance `0.8.0` (runtime contract `9`) and orchestration `0.2.7`. Release `0.3.9` supports persisted automatic compaction pressure controls on DSH `>=0.2.2-rc.1 <0.3.0-0`. `0.2.39` fixed the DSH `0.1.7` v4 session message source, and `0.2.50` added DSH `0.2.0-rc.1` goal/todo adaptation. Release `0.2.37` (governance `0.7.0`) is the published release for DSH `0.1.5-rc.2`. Current evidence and limits are recorded in [evaluation results](docs/evaluation-results.md) and [runtime verification](docs/routing-results.md). Historical model scores do not establish the quality of a later source snapshot.
 
 See [`docs/evaluation-results.md`](docs/evaluation-results.md) for current scores, retry status, and limitations, [`docs/routing-results.md`](docs/routing-results.md) for actual collaboration evidence, and [`docs/evaluation.md`](docs/evaluation.md) for the protocol. These limited observations do not establish full-suite acceptance, stable quality gains, or cost savings.
 

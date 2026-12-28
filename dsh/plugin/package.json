@@ -1,6 +1,6 @@
 {
   "name": "odai-dsh-plugin",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "description": "Profile-wide odai governance and routing bundle for DeepSeek Harness.",
   "license": "MIT",
   "repository": {
@@ -24,6 +24,7 @@
   },
   "exports": {
     ".": "./runtime/bootstrap.mjs",
+    "./orchestration": "./runtime/orchestration/flow.mjs",
     "./router": "./runtime/router.mjs",
     "./governance": "./runtime/governance.mjs",
     "./client": "./client/client.js",

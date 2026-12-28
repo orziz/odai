@@ -38,6 +38,11 @@ jobs:
         run: |
           node --check skills/odai-orchestration/scripts/run-role.mjs
           node --check skills/odai-orchestration/scripts/verify-routing.mjs
+      - name: Test standalone orchestration and the optional CrossAgents bridge
+        run: |
+          node --test scripts/project-dispatch.test.mjs scripts/project-flow.test.mjs
+          npm install --prefix "$RUNNER_TEMP/board" --ignore-scripts --no-audit --no-fund crossagents@0.2.0
+          ODAI_CA_TEST_ROOT="$RUNNER_TEMP/board" node --test scripts/project-crossagents.test.mjs
       - name: Test hook and routing boundaries
         run: |
           node scripts/test-odai-hooks.mjs

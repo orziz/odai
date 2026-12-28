@@ -1,7 +1,7 @@
 import {waves} from './waves.mjs'
 import {schedule,runTask} from './schedule.mjs'
 import {exact,writeConflict,validWrites} from './dispatch.mjs'
-export {boardStage} from './dispatch.mjs'
+export {boardStage,decide,dispatch} from './dispatch.mjs'
 
 // Host owns permissions, workspace isolation, tools and acceptance checks.
 export async function runFlow(tasks,host){
@@ -25,7 +25,7 @@ export async function runFlow(tasks,host){
   await schedule(layers,async task=>{
     const depends=task.depends.map(id=>results.get(id).ref)
     let result
-    const execute=async()=>result=await runTask(task,host)
+    const execute=async context=>result=await runTask(task,host,context)
     let ref=task.id
     if(host.stage)ref=await host.stage({...task,depends},execute)
     else await execute()

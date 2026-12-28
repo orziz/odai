@@ -178,6 +178,8 @@ function requireCleanPublishedCommit(): string {
     "package-lock.json",
     "version-policy.json",
     "dsh",
+    "integrations/continuity",
+    "integrations/orchestration",
     "scripts",
     "skills/odai",
     "skills/odai-orchestration",
@@ -293,6 +295,9 @@ async function main(): Promise<void> {
   const confirmation = await ask(`Type 'publish ${version}' to run all release gates and publish both packages: `);
   if (confirmation !== `publish ${version}`) throw new Error("Publication was not confirmed.");
 
+  run(process.execPath, ["--test", "scripts/project-dispatch.test.mjs", "scripts/project-flow.test.mjs"], {
+    label: "Workspace orchestration tests",
+  });
   npm(["--prefix", PLUGIN_DIR, "test"], { label: "Plugin tests" });
   npm(["--prefix", AGENT_DIR, "test"], { label: "Agent tests" });
   npm(["--prefix", PLUGIN_DIR, "run", "pack:dry-run"], { label: "Plugin dry-run packaging" });
