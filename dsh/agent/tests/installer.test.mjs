@@ -25,13 +25,13 @@ function jsonRecord(text) {
   if (!isRecord(value)) throw new TypeError("expected a JSON object");
   return value;
 }
-test("Agent admits the supported DSH range from 0.3.0-rc.1 including prereleases", () => {
-  assert.equal(SUPPORTED_DSH_RANGE, ">=0.3.0-rc.1");
-  assert.deepEqual(SUPPORTED_DSH_VERSIONS, ["0.3.0-rc.1"]);
-  for (const supported of ["0.3.0-rc.1", "0.3.0-rc.2", "0.3.0", "0.5.0-alpha.1", "1.0.0"]) {
+test("Agent admits the supported DSH range from 0.4.0-rc.1 including prereleases", () => {
+  assert.equal(SUPPORTED_DSH_RANGE, ">=0.4.0-rc.1");
+  assert.deepEqual(SUPPORTED_DSH_VERSIONS, ["0.4.0-rc.1"]);
+  for (const supported of ["0.4.0-rc.1", "0.4.0-rc.2", "0.4.0", "0.5.0-alpha.1", "1.0.0"]) {
     assert.equal(supportsDshVersion(supported), true, supported);
   }
-  for (const unsupported of ["0.2.1-rc.2", "0.2.2-alpha.3", "0.2.2-rc.5", "0.2.99", "0.3.0-alpha.1", "0.3.0-rc.0", "", "not-semver"]) {
+  for (const unsupported of ["0.2.1-rc.2", "0.2.2-alpha.3", "0.2.2-rc.5", "0.2.99", "0.3.0-rc.1", "0.3.0-rc.5", "0.3.0", "0.3.99", "0.4.0-alpha.3", "0.4.0-rc.0", "", "not-semver"]) {
     assert.equal(supportsDshVersion(unsupported), false, unsupported);
   }
 });
@@ -59,9 +59,10 @@ test("published bundle declares the odai preset and Control Center through DSH p
   };
   collect(declaration.config.plugins);
   assert.equal(rows.get("odai-governance").name, "odai-dsh-agent/governance");
-  assert.equal(rows.get("workflow-ptc").name, "@deepseek-ai/dsh-workflow-ptc");
-  assert.equal([...rows.values()].some((row) => row.name === "@deepseek-ai/dsh-workflow-worker-thread"), false);
-  assert.equal(rows.get("tool-ralph").disabled, true);
+  const removed = new Set(["@deepseek-ai/dsh-workflow-worker-thread", "@deepseek-ai/dsh-workflow-ptc", "@deepseek-ai/dsh-tool-workflow", "@deepseek-ai/dsh-tool-ralph"]);
+  for (const row of rows.values()) assert.ok(!removed.has(row.name), row.name);
+  assert.equal(rows.get("tool-subagent").config.provider, "spawn");
+  assert.equal(rows.get("tool-subagent-fork").config.provider, "fork");
   assert.equal(rows.get("tool-plugin-manager").disabled, true);
   const controlCenterPatch = await readFile(resolve(import.meta.dirname, "../control-center.cordis.patch.yml"), "utf8");
   assert.match(controlCenterPatch, /^\s+name: odai-dsh-agent$/mu);

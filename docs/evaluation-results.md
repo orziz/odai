@@ -1,6 +1,6 @@
 # odai 正式评测结果
 
-状态：Odai DSH 源码 `0.5.3` 要求 DSH `>=0.3.0-rc.1`，治理为 `0.8.0`（runtime contract `9` 不变），编排为 `0.2.7`。本次未新增模型评测。系统验证与限制见 [`routing-results.md`](routing-results.md)。2026-09-17 在冻结 canonical `0.3.15` 上的 22 项模型结果保持原样：20 项有评分，2 项重试后仍超时，C20 另有评分路径争议。这些历史分数不迁移为当前源码的全量或稳定性验收。
+状态：Odai DSH 源码 `0.5.5` 要求 DSH `>=0.4.0-rc.1`，治理为 `0.8.0`（runtime contract `9` 不变），编排为 `0.2.7`。本次未新增模型评测。系统验证与限制见 [`routing-results.md`](routing-results.md)。2026-09-17 在冻结 canonical `0.3.15` 上的 22 项模型结果保持原样：20 项有评分，2 项重试后仍超时，C20 另有评分路径争议。这些历史分数不迁移为当前源码的全量或稳定性验收。
 
 活动评测契约与 C01-C34 唯一题本见 [`evaluation.md`](evaluation.md) 和 [`plans/odai-canary.md`](../plans/odai-canary.md)。当前目录通过 suite 选择 `full`、`ab`、`routing`、`ideation`、`defensive`、`intent`、`verification` 或 `all`；本文件不再链接或维护专项题本副本。
 

@@ -175,10 +175,16 @@ export const inject = ["systemPrompt", "tools", "agentPresets"];\n\nexport funct
       if (preset === "odai") {
         const listAgents = assembly.tools.filter((tool) => tool.name === "list_agents");
         assert.equal(listAgents.length, 1, "Odai exposes the host list_agents tool once");
-        const ralph = assembly.tools.find((tool) => tool.name === "ralph");
-        // Disabled by default in the odai preset, as in Standard.
-        assert.equal(ralph, undefined);
-        assert.equal(assembly.sections.find((section) => section.name === "tool:ralph")?.text ?? "", "");
+        const spawn = assembly.tools.find((tool) => tool.name === "subagent");
+        const fork = assembly.tools.find((tool) => tool.name === "subagent_fork");
+        assert.ok(spawn && fork, "Odai registers both spawn and fork");
+        assert.ok(spawn.parameters.properties.provider && spawn.parameters.properties.model);
+        assert.equal(fork.parameters.properties.model, undefined);
+        assert.equal(assembly.tools.filter((tool) => tool.name === "list_subagent_models").length, 1);
+        for (const name of ["workflow", "ralph"]) {
+          assert.ok(!assembly.tools.some((tool) => tool.name === name));
+          assert.equal(assembly.sections.find((section) => section.name === "tool:" + name)?.text ?? "", "");
+        }
         const orchestration = assembly.sections.find((section) => section.name === "odai:orchestration")?.text ?? "";
         assert.match(orchestration, /odai_reference/);
         assert.doesNotMatch(orchestration, /build-routing|install-routing/);

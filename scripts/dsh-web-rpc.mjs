@@ -33,7 +33,7 @@ const remoteMethods = Object.freeze({
   "session.prompt": { endpoint: "session/prompt", request: (payload) => ({ args: { request: { ...payload, requestId: payload.requestId ?? randomUUID() } } }) },
   "session.selectModel": { endpoint: "session/selectModel", request: (payload) => ({ args: { request: payload } }) },
   "session.history": {
-    endpoint: "session/page",
+    endpoint: "session/events",
     request: (payload) => ({
       args: {
         request: {
@@ -47,11 +47,11 @@ const remoteMethods = Object.freeze({
     response: (value) => {
       const page = record(value);
       if (!page || !Array.isArray(page.records) || typeof page.hasMore !== "boolean") {
-        throw new Error("DSH Remote session/page response is malformed");
+        throw new Error("DSH Remote session/events response is malformed");
       }
       const events = page.records.filter((entry) => record(entry)?.type === "event");
       if (events.some((entry) => !record(entry.event))) {
-        throw new Error("DSH Remote session/page event record is malformed");
+        throw new Error("DSH Remote session/events event record is malformed");
       }
       return { events, hasMore: page.hasMore };
     },

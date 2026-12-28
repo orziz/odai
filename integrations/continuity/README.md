@@ -54,7 +54,7 @@ DSH 使用 `odai_memory` 的 `share` 操作传 JSON 字符串。Codex 与 Claude
 
 | 接入端 | 已验证范围与限制 |
 | --- | --- |
-| DSH 0.3.0-rc.1 | 实际加载和本地 Web RPC。共享读写、点名路由、子会话隔离和工具回执由运行时测试覆盖。 |
+| DSH 0.4.0-rc.1 | 实际加载和本地 Web RPC。共享读写、点名路由、子会话隔离和工具回执由运行时测试覆盖。 |
 | [Claude Code Hooks](https://code.claude.com/docs/en/hooks) | 2.1.340 隔离 CLI 捕获了用户提交、Bash、TaskCreate 和 TaskUpdate 事件。TodoWrite 另用样例测试。 |
 | [Codex Hooks](https://developers.openai.com/codex/hooks/) | 0.174.0 隔离 CLI 捕获了用户提交和 Bash。仅有标准输出时不推断退出码。本次 exec 环境不支持 update_plan，计划映射只验证了样例。 |
 | 其他宿主 | 提供通用协议。Copilot、Gemini、Grok、Kimi 的现有护栏未接入共享。 |

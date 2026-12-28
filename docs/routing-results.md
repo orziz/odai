@@ -1,6 +1,12 @@
 # Odai DSH 路由验证
 
-Odai DSH 源码 `0.5.3` 要求 DSH `>=0.3.0-rc.1`，治理为 `0.8.0`（runtime contract `9` 不变），编排为 `0.2.7`。使用与配置合同以 [`dsh/README.md`](../dsh/README.md) 为准，模型评分见 [`evaluation-results.md`](evaluation-results.md)。下方旧宿主结果属于对应发布线。
+Odai DSH 源码 `0.5.5` 要求 DSH `>=0.4.0-rc.1`，治理为 `0.8.0`（runtime contract `9` 不变），编排为 `0.2.7`。使用与配置合同以 [`dsh/README.md`](../dsh/README.md) 为准，模型评分见 [`evaluation-results.md`](evaluation-results.md)。下方旧宿主结果属于对应发布线。
+
+## DSH 0.4.0-rc.1 兼容验证（双包 0.5.5 候选）
+
+macOS、Node.js `24.22.3`、隔离的 DSH home。Agent `0.5.3` 在该宿主创建 Odai 会话时，因缺少 `workflow-ptc` 和 `tool-workflow` 启动失败。使用 `0.5.5` 双包的实际 npm 压缩包通过发布矩阵，核对了 381 个同版 DSH 包和 Standard 摘要，验证了双包共存、子代理权限、Web 会话创建与历史读取、重启恢复及压缩策略。
+
+另用 DSH `0.3.0-rc.5` 和 Agent `0.5.3` 新建一个测试会话，再将宿主和 Agent 升至上述候选组合。升级后及再次重启后均可用原 ID 打开会话并读取历史。未使用真实用户数据或外部模型，未覆盖所有历史会话格式或更高版本的 DSH。
 
 ## DSH 0.3.0-rc.1 兼容验证（双包 0.3.10 发布前）
 

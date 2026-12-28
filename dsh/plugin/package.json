@@ -1,6 +1,6 @@
 {
   "name": "odai-dsh-plugin",
-  "version": "0.5.3",
+  "version": "0.5.5",
   "description": "Profile-wide odai governance and routing bundle for DeepSeek Harness.",
   "license": "MIT",
   "repository": {
@@ -74,7 +74,7 @@
     "smoke:compaction-cache": "npm run build:dsh && node ./tests/live-compaction-cache-smoke.mjs"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh": ">=0.3.0-rc.1"
+    "@deepseek-ai/dsh": ">=0.4.0-rc.1"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/dsh": {

@@ -1,4 +1,4 @@
-# Odai agent preset for DSH 0.3.0-rc.1: one `@deepseek-ai/dsh-agent-preset`
+# Odai agent preset for DSH 0.4.0-rc.1: one `@deepseek-ai/dsh-agent-preset`
 # declaration inserted by this bundle. The preset id stays `odai`, so sessions
 # saved with it keep resolving after upgrade. Standard is a reference, not a
 # composition this preset must mirror.
@@ -165,85 +165,47 @@
                   headChars: 4096
                   tailChars: 1024
 
-          # ── delegation and workflows ────────────────────────────────────────────────
+          # DSH owns the spawn/fork providers. This preset only registers tools.
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
 
-          # The `subagents` registry and its spawn/fork backends live in the HOST
-          # composition: the registry is a process singleton whose cross-session queries
-          # the api-proxy serves to the browser, and a provider name may only be
-          # registered once. This preset contributes the delegation TOOLS, which resolve
-          # that host registry.
-          #
-          # `workflows` is different — nothing outside an agent reads it — so every row
-          # that reaches it shares one entry-local realm here, and a consumer left
-          # outside would resolve a host registry this preset does not populate.
-          - id: delegation
-            name: cordis:group
-            group: true
-            isolate:
-              workflowEngine: true
+          - id: tool-subagent
+            name: '@deepseek-ai/dsh-tool-subagent'
             config:
-              # DSH 0.3.0-rc.1 registers list_agents in this plugin.
-              - id: tool-subagent-control
-                name: '@deepseek-ai/dsh-tool-subagent-control'
+              provider: spawn
+              toolName: subagent
+              modelSelection: true
+              modelDiscovery: true
 
-              - id: tool-subagent
-                name: '@deepseek-ai/dsh-tool-subagent'
-                config:
-                  provider: spawn
-                  toolName: subagent
-                  modelSelectionSettings: true
-                  backgroundMode: continuable
+          # Fork omits model selection so provider/model stay equal to the parent and
+          # the inherited history remains eligible for KV Cache reuse. This preset
+          # keeps fork continuable; parent and child inherit the same messaging tool,
+          # while the parent id and return guidance follow the inherited history.
+          - id: tool-subagent-fork
+            name: '@deepseek-ai/dsh-tool-subagent'
+            config:
+              provider: fork
+              toolName: subagent_fork
 
-              # Fork omits model selection so provider/model stay equal to the parent and
-              # the inherited history remains eligible for KV Cache reuse. This preset
-              # keeps fork continuable; parent and child inherit the same messaging tool,
-              # while the parent id and return guidance follow the inherited history.
-              - id: tool-subagent-fork
-                name: '@deepseek-ai/dsh-tool-subagent'
-                config:
-                  provider: fork
-                  toolName: subagent_fork
-                  backgroundMode: continuable
+          # Production dsh does not install these optional providers. Install the
+          # matching Bundle in this Profile and restart the Host, then copy this
+          # preset and remove `disabled` from the matching tool row. Host availability
+          # alone grants no tool.
+          - id: tool-subagent-codex
+            name: '@deepseek-ai/dsh-tool-subagent'
+            disabled: true
+            config:
+              provider: codex
+              toolName: subagent_codex
+              maxDepth: provider-managed
 
-              # Production dsh does not install these optional providers. Install the
-              # matching Bundle in this Profile and restart the Host, then copy this
-              # preset and remove `disabled` from the matching tool row. Host availability
-              # alone grants no tool.
-              - id: tool-subagent-codex
-                name: '@deepseek-ai/dsh-tool-subagent'
-                disabled: true
-                config:
-                  provider: codex
-                  toolName: subagent_codex
-                  backgroundMode: one-shot
-                  maxDepth: provider-managed
-
-              - id: tool-subagent-claude-code
-                name: '@deepseek-ai/dsh-tool-subagent'
-                disabled: true
-                config:
-                  provider: claude-code
-                  toolName: subagent_claude_code
-                  backgroundMode: one-shot
-                  maxDepth: provider-managed
-
-              - id: workflow-ptc
-                name: '@deepseek-ai/dsh-workflow-ptc'
-                config:
-                  provider: spawn
-
-              - id: tool-workflow
-                name: '@deepseek-ai/dsh-tool-workflow'
-
-              # Off by default, as in Standard: ordinary work proceeds directly. DSH's
-              # Plugins page cannot edit rows inside a preset; turning this on means
-              # overriding the whole plugin list of this preset.
-              - id: tool-ralph
-                name: '@deepseek-ai/dsh-tool-ralph'
-                disabled: true
-                config:
-                  subagentProvider: spawn
-                  maxRounds: 64
+          - id: tool-subagent-claude-code
+            name: '@deepseek-ai/dsh-tool-subagent'
+            disabled: true
+            config:
+              provider: claude-code
+              toolName: subagent_claude_code
+              maxDepth: provider-managed
 
           # ── remaining model-facing rows ─────────────────────────────────────────────
 

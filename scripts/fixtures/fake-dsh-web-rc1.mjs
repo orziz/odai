@@ -72,7 +72,7 @@ const server = createServer((request, response) => {
           state.pending = { turn, polls: 0, text: payload.content.map(block => block.text ?? "").join("") };
         }
         value = { accepted: true };
-      } else if (call.method === "session/page") {
+      } else if (call.method === "session/events") {
         if (!Number.isSafeInteger(payload.throughSeq) || payload.throughSeq > (state.events.at(-1)?.seq ?? -1)) throw new Error("page cursor is past committed history");
         if (state.pending && payload.beforeSeq === undefined && ++state.pending.polls >= 2) {
           const { turn, text } = state.pending;

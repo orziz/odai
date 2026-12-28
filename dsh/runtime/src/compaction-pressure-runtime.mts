@@ -44,7 +44,8 @@ export function installCompactionPressureRuntime(ctx: any, options: PressureRunt
       : undefined;
     if (meter.measure(agent.session, header).totalTokens >= threshold) owner.get("toolResultPruner")?.pruneSession(agent.session);
     return compactAtWindowRatio<number>({
-      contextWindow, signal, retries: policy?.compactionRetries ?? engine.config.compactionRetries, requireBelowThreshold,
+      // DSH 0.4 performs one pressure compaction and remeasures. Overflow retries are separate.
+      contextWindow, signal, retries: 0, requireBelowThreshold,
       measure() {
         const measurement = meter.measure(agent.session, header), surface = agent.session.surface.nodes;
         const configuredRetainTokens = policy?.retainTokens ?? (policy?.retainRatio !== undefined

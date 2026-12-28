@@ -48,7 +48,7 @@ test("DSH Web RPC preserves prompt identity and bounded history cursors", async 
   const seen = [];
   const server = await listen((request, response) => rpcResponse(request, response, undefined, (call) => {
     seen.push(call.payload.args.request);
-    return call.method === "session/page" ? { records: [], hasMore: false } : { accepted: true };
+    return call.method === "session/events" ? { records: [], hasMore: false } : { accepted: true };
   }));
   try {
     await dshWebRpc(server.baseUrl, "session.prompt", { sessionId: "s", requestId: "stable-request", mode: "queue", content: [{ type: "text", text: "next" }] });
@@ -91,7 +91,7 @@ test("DSH Web RPC exchanges the rc.1 launch token and uses Remote endpoints", as
         return { accepted: true };
       }
       if (call.method === "custom.ping") return { pong: true };
-      if (call.method === "session/page") {
+      if (call.method === "session/events") {
         assert.deepEqual(call.payload.args.request.address, { kind: "session", sessionId: "session-current" });
         assert.equal(call.payload.args.request.throughSeq, 1);
         if (call.payload.args.request.maxMessages === 0) return { records: null, hasMore: false };
@@ -139,7 +139,7 @@ test("DSH Web RPC exchanges the rc.1 launch token and uses Remote endpoints", as
     });
     await assert.rejects(
       dshWebRpc(baseUrl, "session.history", { sessionId: "session-current", maxMessages: 0 }, exchanged),
-      /session\/page response is malformed/u,
+      /session\/events response is malformed/u,
     );
     snapshotId = "another-session";
     await assert.rejects(dshWebRpc(baseUrl, "session.history", { sessionId: "session-current" }, exchanged), /invalid cursor or session identity/u);

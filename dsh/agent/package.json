@@ -1,6 +1,6 @@
 {
   "name": "odai-dsh-agent",
-  "version": "0.5.3",
+  "version": "0.5.5",
   "description": "独立维护的 odai 治理模式预设（DSH bundle），按任务需要提供治理与协作。",
   "license": "MIT",
   "repository": {
@@ -77,7 +77,7 @@
     "yaml": "^2.8.1"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh": ">=0.3.0-rc.1"
+    "@deepseek-ai/dsh": ">=0.4.0-rc.1"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/dsh": {
