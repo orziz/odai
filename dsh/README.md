@@ -12,7 +12,7 @@ The provider-neutral `cli/` remains a separate product and is not part of this s
 
 Hosts can import `decide`, `dispatch`, `runFlow` and `boardStage` from `odai-dsh-plugin/orchestration` or `odai-dsh-agent/orchestration`. The optional [workspace orchestration module](https://github.com/orziz/odai/tree/main/integrations/orchestration) uses the host’s execution and verification callbacks. CrossAgents is optional and loads only if the host connects it.
 
-Candidate `0.5.5` bundles independent governance (`skills/odai`, version `0.8.0`, schema `5`, runtime contract `9`) and optional orchestration (`skills/odai-orchestration`, version `0.2.7`, schema `1`). Both packages require DSH `>=0.4.0-rc.1`. DSH `0.4.0-rc.1` requires Node.js `^24.22.3 || >=26.13.1`. For DSH 0.3, keep Odai `0.5.3`. For DSH `>=0.2.2-rc.1 <0.3.0-0`, use the published `0.3.9` pair. Published `0.3.6` bundles governance `0.7.1`, runtime contract `9`, and orchestration `0.2.3`. Published `0.2.56` bundles governance `0.7.1`, runtime contract `9`, and orchestration `0.2.2`. Published `0.2.38` bundles orchestration `0.2.0`. The published `0.2.37` packages bundle governance `0.7.0` with the same schemas and runtime contract, and orchestration `0.2.0`. Governance loads without the orchestration compiler; the DSH adapter combines both immutable identities for a turn and its children. Setting routing mode to `off` omits orchestration instructions while retaining governance and host execution boundaries. External governance never supplies executable routing code. Incompatible older sources fall back visibly without rewriting user data. Other hosts can install the orchestration skill separately and supply `--governance-root` when the skills are not siblings.
+Release `0.5.5` bundles independent governance (`skills/odai`, version `0.8.0`, schema `5`, runtime contract `9`) and optional orchestration (`skills/odai-orchestration`, version `0.2.7`, schema `1`). Both packages require DSH `>=0.4.0-rc.1`. DSH `0.4.0-rc.1` requires Node.js `^24.22.3 || >=26.13.1`. For DSH 0.3, keep Odai `0.5.3`. For DSH `>=0.2.2-rc.1 <0.3.0-0`, use the published `0.3.9` pair. Published `0.3.6` bundles governance `0.7.1`, runtime contract `9`, and orchestration `0.2.3`. Published `0.2.56` bundles governance `0.7.1`, runtime contract `9`, and orchestration `0.2.2`. Published `0.2.38` bundles orchestration `0.2.0`. The published `0.2.37` packages bundle governance `0.7.0` with the same schemas and runtime contract, and orchestration `0.2.0`. Governance loads without the orchestration compiler; the DSH adapter combines both immutable identities for a turn and its children. Setting routing mode to `off` omits orchestration instructions while retaining governance and host execution boundaries. External governance never supplies executable routing code. Incompatible older sources fall back visibly without rewriting user data. Other hosts can install the orchestration skill separately and supply `--governance-root` when the skills are not siblings.
 
 Optional writer (写作) handles drafting, rewriting, translation, and localization once direction is settled. Creative owns direction, ideation, and taste review; without a writer mapping, creative continues to handle writing as before. Writer is read-only and child-only on API and local CLI routes, returning drafts or replacement text for the controller to verify and apply.
 
@@ -76,7 +76,7 @@ Local CLI session files are stored and managed by each CLI. Odai neither reads t
 
 ## Install and use
 
-Choose one surface for the scope you need. The Plugin manager requires `pnpm` on `PATH`. Candidate `0.5.5` supports DSH `>=0.4.0-rc.1`. Earlier releases retain their historical compatibility entries.
+Choose one surface for the scope you need. The Plugin manager requires `pnpm` on `PATH`. Release `0.5.5` supports DSH `>=0.4.0-rc.1`. Earlier releases retain their historical compatibility entries.
 
 ```sh
 # Profile-wide: every agent preset in this DSH profile
@@ -230,7 +230,7 @@ The two platform launchers compile the shared `npm-publish.mts` release core and
 
 ## DSH compatibility
 
-DSH `0.4.0-rc.1` passed the candidate’s host-load, permission, Web session/history/restart and compaction probes. See [`../docs/routing-results.md`](../docs/routing-results.md) for scope and limits.
+DSH `0.4.0-rc.1` passed the `0.5.5` host-load, permission, Web session/history/restart and compaction probes. See [`../docs/routing-results.md`](../docs/routing-results.md) for scope and limits.
 
 See [`COMPATIBILITY.md`](./COMPATIBILITY.md) for the human-readable, version-by-version Plugin/Agent/DSH comparison table. [`compatibility.json`](./compatibility.json) is its package compatibility source of truth; [`release-contracts.json`](./release-contracts.json) pins each tested DSH release's publication boundary, pure-graph package count, and Standard composition digest for reproducible source and tgz probes.
 

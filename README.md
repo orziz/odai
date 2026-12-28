@@ -104,7 +104,7 @@ dsh plugin --profile web add odai-dsh-plugin
 npx odai-dsh-agent install
 ```
 
-Both `0.5.5` candidate packages require DSH `>=0.4.0-rc.1`. Use Node.js `^24.22.3 || >=26.13.1` for this RC. Tested versions are recorded separately. For DSH 0.3, keep Odai `0.5.3`. The published `0.3.9` pair targets older DSH releases. The Odai preset drops the unavailable workflow tool and retains both spawn and fork subagents. Control Center uses the Web transport while headless governance remains independent of it.
+Both `0.5.5` packages require DSH `>=0.4.0-rc.1`. Use Node.js `^24.22.3 || >=26.13.1` for this RC. Tested versions are recorded separately. For DSH 0.3, keep Odai `0.5.3`. The published `0.3.9` pair targets older DSH releases. The Odai preset drops the unavailable workflow tool and retains both spawn and fork subagents. Control Center uses the Web transport while headless governance remains independent of it.
 
 Normal lifecycle and runtime paths do not inspect or rewrite old session logs. DSH refuses historical v0 logs containing unknown Odai events even when marked ignorable; the old flag-only `legacy-session-repair` entry is retired and does not modify files. New SDK support does not claim those historical sessions have been migrated.
 

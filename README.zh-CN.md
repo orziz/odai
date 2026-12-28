@@ -102,7 +102,7 @@ dsh plugin --profile web add odai-dsh-plugin
 npx odai-dsh-agent install
 ```
 
-两个 `0.5.5` 候选包均要求 DSH `>=0.4.0-rc.1`，该 RC 要求 Node.js `^24.22.3 || >=26.13.1`。实测版本另行记录。DSH 0.3 用户请保留 Odai `0.5.3`。已发布的 `0.3.9` 双包仍面向旧版 DSH。Odai 预设移除了新版宿主不再提供的 workflow 工具，保留 spawn 和 fork 两种子代理模式。Control Center 使用 Web 传输，非 Web 环境的治理仍独立可用。
+两个 `0.5.5` 包均要求 DSH `>=0.4.0-rc.1`，该 RC 要求 Node.js `^24.22.3 || >=26.13.1`。实测版本另行记录。DSH 0.3 用户请保留 Odai `0.5.3`。已发布的 `0.3.9` 双包仍面向旧版 DSH。Odai 预设移除了新版宿主不再提供的 workflow 工具，保留 spawn 和 fork 两种子代理模式。Control Center 使用 Web 传输，非 Web 环境的治理仍独立可用。
 
 正常安装、更新、卸载与 runtime 不检查或改写旧会话。DSH 会拒绝包含未知 Odai 事件的历史 v0 日志，即使事件带有 `ignorable` 标记；旧版仅补标记的 `legacy-session-repair` 入口已退役，不修改文件。新版支持不代表这些历史会话已经完成迁移。
 

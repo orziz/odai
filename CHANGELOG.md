@@ -2,7 +2,9 @@
 
 本文只记当前发布线与历史已发布版本的对外能力、架构、迁移和评测口径；registry 时间戳与 `gitHead` 只在事实产生后记录。试跑、复跑、中间分和临时输出不进入本日志；原始证据由临时运行目录与 Git 历史承担。
 
-## Unreleased — DSH 0.5.5 / canonical 0.8.0
+## 2026-12-28 — DSH 0.5.5 / canonical 0.8.0
+
+- npm registry 确认双包于 2026-12-28 发布，Plugin `06:42:01.838Z`，Agent `06:44:54.182Z`。
 
 - Plugin 与 Agent 的最低宿主版本升至 DSH `0.4.0-rc.1`。使用 DSH 0.3 的用户请保留双包 `0.5.3`。
 - 修复新版宿主缺少 workflow-ptc 和 tool-workflow 导致 Odai 会话无法创建的问题。预设移除旧工作流组件及已停用的 Ralph 配置，保留 `odai` 标识和 spawn、fork 子代理，不迁移会话。
